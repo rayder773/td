@@ -61,9 +61,9 @@ export const terrainColors: TerrainColors = {
 export const terrainRules: TerrainRule[] = [
   { maxNoiseValue: 0.28, terrain: 'water' },
   { maxNoiseValue: 0.36, terrain: 'sand' },
-  { maxNoiseValue: 0.62, terrain: 'grass' },
-  { maxNoiseValue: 0.76, terrain: 'forest' },
-  { maxNoiseValue: 0.9, terrain: 'mountain' },
+  { maxNoiseValue: 0.6, terrain: 'grass' },
+  { maxNoiseValue: 0.72, terrain: 'forest' },
+  { maxNoiseValue: 0.84, terrain: 'mountain' },
   { maxNoiseValue: 1, terrain: 'snow' },
 ]
 
