@@ -19,6 +19,8 @@ export function createGameViewModel(
   model: ReadonlySignal<GameModel>,
 ): ReadonlySignal<GameViewModel> {
   return computed([model], () => {
+    console.log(222);
+    
     const gameModel = model.get()
     const renderConfig = gameModel.renderConfig
 

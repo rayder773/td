@@ -54,7 +54,14 @@ export function computed<T>(
   const signal = new Signal(computeValue())
 
   for (const dependency of dependencies) {
+    let didReceiveInitialValue = false
+
     dependency.subscribe(() => {
+      if (!didReceiveInitialValue) {
+        didReceiveInitialValue = true
+        return
+      }
+
       signal.set(computeValue())
     })
   }

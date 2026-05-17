@@ -32,11 +32,11 @@ export function createGameModule(root: HTMLElement): void {
   const eventOrchestrator = new EventOrchestrator(world, model)
 
   eventOrchestrator.registerSystem('app.started', mapGenerationSystem)
+  new BrowserAdapter(eventOrchestrator).start()
   new CanvasAdapter(canvas, viewModel)
   window.towerDebug = () => ({
     world: world.snapshot(),
     model: model.get(),
     viewModel: viewModel.get(),
   })
-  new BrowserAdapter(eventOrchestrator).start()
 }
