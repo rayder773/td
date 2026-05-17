@@ -1,5 +1,6 @@
 import { BrowserAdapter } from './adapters/browser-adapter'
 import { CanvasAdapter } from './adapters/canvas-adapter'
+import { ModelEventAdapter } from './adapters/model-event-adapter'
 import { EventOrchestrator } from './event-orchestrator'
 import type { GameComponentMap } from './internal-data/game-components'
 import { createGameComponentStores } from './internal-data/game-components'
@@ -8,8 +9,9 @@ import type { WorldSnapshot } from './internal-data/world'
 import { createGameModel } from './model/model'
 import type { GameModel } from './model/model'
 import {
+  appStartSystem,
   cameraPanSystem,
-  mapGenerationSystem,
+  chunkGenerationSystem,
 } from './systems/map-generation-system'
 import { createGameViewModel } from './view-model/view-model'
 import type { GameViewModel } from './view-model/view-model'
@@ -34,9 +36,11 @@ export function createGameModule(root: HTMLElement): void {
   const viewModel = createGameViewModel(model)
   const eventOrchestrator = new EventOrchestrator(world, model)
 
-  eventOrchestrator.registerSystem('app.started', mapGenerationSystem)
+  eventOrchestrator.registerSystem('app.started', appStartSystem)
   eventOrchestrator.registerSystem('camera.panned', cameraPanSystem)
+  eventOrchestrator.registerSystem('chunks.requested', chunkGenerationSystem)
   new BrowserAdapter(eventOrchestrator).start()
+  new ModelEventAdapter(model, eventOrchestrator).start()
   new CanvasAdapter(canvas, viewModel)
   window.towerDebug = () => ({
     world: world.snapshot(),

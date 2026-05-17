@@ -6,11 +6,13 @@ import type { GameModel } from './model/model'
 import type {
   AppStartedPayload,
   CameraPannedPayload,
+  ChunksRequestedPayload,
 } from './systems/map-generation-system'
 
 export type GameEventPayloads = {
   'app.started': AppStartedPayload
   'camera.panned': CameraPannedPayload
+  'chunks.requested': ChunksRequestedPayload
 }
 
 export type GameEventType = keyof GameEventPayloads
