@@ -1,5 +1,10 @@
 import { computed, type ReadonlySignal } from '../core/signal'
-import type { TerrainType } from '../internal-data/types'
+import type {
+  GameComponentMap,
+  TerrainColors,
+  TerrainRule,
+  TerrainType,
+} from '../internal-data/game-components'
 import type { World } from '../internal-data/world'
 
 export type ModelTile = {
@@ -14,6 +19,12 @@ export type GameModel = {
   screenHeight: number
   tileSize: number
   seed: string
+  renderConfig: {
+    terrainColors: TerrainColors
+  } | null
+  terrainConfig: {
+    terrainRules: TerrainRule[]
+  } | null
   tiles: ModelTile[]
 }
 
@@ -22,18 +33,32 @@ const emptyModel: GameModel = {
   screenHeight: 0,
   tileSize: 32,
   seed: '',
+  renderConfig: null,
+  terrainConfig: null,
   tiles: [],
 }
 
-export function createGameModel(world: World): ReadonlySignal<GameModel> {
+export function createGameModel(
+  world: World<GameComponentMap>,
+): ReadonlySignal<GameModel> {
   return computed([world.version], () => {
-    const configQuery = world.queryComponents('mapConfig')[0]
+    console.log(11);
+    
+    const configQuery = world.queryOneComponent('mapConfig')
+    const renderConfigQuery = world.queryOneComponent('renderConfig')
+    const terrainConfigQuery = world.queryOneComponent('terrainConfig')
 
-    if (configQuery === undefined) {
+    if (
+      configQuery === undefined ||
+      renderConfigQuery === undefined ||
+      terrainConfigQuery === undefined
+    ) {
       return emptyModel
     }
 
     const [config] = configQuery.components
+    const [renderConfig] = renderConfigQuery.components
+    const [terrainConfig] = terrainConfigQuery.components
     const tiles = world
       .queryComponents('position', 'tile')
       .map(({ components }) => {
@@ -52,6 +77,8 @@ export function createGameModel(world: World): ReadonlySignal<GameModel> {
       screenHeight: config.screenHeight,
       tileSize: config.tileSize,
       seed: config.seed,
+      renderConfig,
+      terrainConfig,
       tiles,
     }
   })

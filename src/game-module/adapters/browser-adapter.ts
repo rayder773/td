@@ -8,10 +8,10 @@ export class BrowserAdapter {
   }
 
   start(): void {
-    this.eventOrchestrator.dispatch({
-      type: 'app.started',
+    this.eventOrchestrator.dispatch('app.started', {
       width: window.innerWidth,
       height: window.innerHeight,
+      seed: `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`,
     })
   }
 }
