@@ -14,5 +14,6 @@ export type WorldPatch<Components extends ComponentSchema> = {
     entity: EntityId
     components: EntityComponentPatch<Components>
   }[]
+  updateSingletonComponents?: EntityComponentPatch<Components>
   removeEntities?: EntityId[]
 }

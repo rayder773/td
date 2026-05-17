@@ -1,17 +1,17 @@
 import { computed, type ReadonlySignal } from '../core/signal'
 import type {
+  ChunkTile,
   GameComponentMap,
   TerrainColors,
   TerrainRule,
-  TerrainType,
 } from '../internal-data/game-components'
 import type { World } from '../internal-data/world'
 
-export type ModelTile = {
-  x: number
-  y: number
-  terrain: TerrainType
-  noiseValue: number
+export type ModelChunk = {
+  chunkX: number
+  chunkY: number
+  key: string
+  tiles: ChunkTile[]
 }
 
 export type GameModel = {
@@ -19,13 +19,19 @@ export type GameModel = {
   screenHeight: number
   tileSize: number
   seed: string
+  chunkSize: number
+  generationMarginChunks: number
+  camera: {
+    x: number
+    y: number
+  } | null
   renderConfig: {
     terrainColors: TerrainColors
   } | null
   terrainConfig: {
     terrainRules: TerrainRule[]
   } | null
-  tiles: ModelTile[]
+  chunks: ModelChunk[]
 }
 
 const emptyModel: GameModel = {
@@ -33,23 +39,28 @@ const emptyModel: GameModel = {
   screenHeight: 0,
   tileSize: 32,
   seed: '',
+  chunkSize: 16,
+  generationMarginChunks: 1,
+  camera: null,
   renderConfig: null,
   terrainConfig: null,
-  tiles: [],
+  chunks: [],
 }
 
 export function createGameModel(
   world: World<GameComponentMap>,
 ): ReadonlySignal<GameModel> {
-  return computed([world.version], () => {    
+  return computed([world.version], () => {
     const configQuery = world.queryOneComponent('mapConfig')
     const renderConfigQuery = world.queryOneComponent('renderConfig')
     const terrainConfigQuery = world.queryOneComponent('terrainConfig')
+    const cameraQuery = world.queryOneComponent('cameraState')
 
     if (
       configQuery === undefined ||
       renderConfigQuery === undefined ||
-      terrainConfigQuery === undefined
+      terrainConfigQuery === undefined ||
+      cameraQuery === undefined
     ) {
       return emptyModel
     }
@@ -57,27 +68,29 @@ export function createGameModel(
     const [config] = configQuery.components
     const [renderConfig] = renderConfigQuery.components
     const [terrainConfig] = terrainConfigQuery.components
-    const tiles = world
-      .queryComponents('position', 'tile')
-      .map(({ components }) => {
-        const [position, tile] = components
+    const [camera] = cameraQuery.components
+    const chunks = world.queryComponents('chunk').map(({ components }) => {
+      const [chunk] = components
 
-        return {
-          x: position.x,
-          y: position.y,
-          terrain: tile.terrain,
-          noiseValue: tile.noiseValue,
-        }
-      })
+      return {
+        chunkX: chunk.chunkX,
+        chunkY: chunk.chunkY,
+        key: chunk.key,
+        tiles: chunk.tiles,
+      }
+    })
 
     return {
       screenWidth: config.screenWidth,
       screenHeight: config.screenHeight,
       tileSize: config.tileSize,
       seed: config.seed,
+      chunkSize: config.chunkSize,
+      generationMarginChunks: config.generationMarginChunks,
+      camera,
       renderConfig,
       terrainConfig,
-      tiles,
+      chunks,
     }
   })
 }

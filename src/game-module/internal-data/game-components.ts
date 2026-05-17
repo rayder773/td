@@ -15,12 +15,21 @@ export type TerrainRule = {
   terrain: TerrainType
 }
 
+export type ChunkTile = {
+  x: number
+  y: number
+  terrain: TerrainType
+  noiseValue: number
+}
+
 export type GameComponentMap = {
   mapConfig: {
     screenWidth: number
     screenHeight: number
     tileSize: number
     seed: string
+    chunkSize: number
+    generationMarginChunks: number
   }
   renderConfig: {
     terrainColors: TerrainColors
@@ -28,13 +37,15 @@ export type GameComponentMap = {
   terrainConfig: {
     terrainRules: TerrainRule[]
   }
-  position: {
+  cameraState: {
     x: number
     y: number
   }
-  tile: {
-    terrain: TerrainType
-    noiseValue: number
+  chunk: {
+    chunkX: number
+    chunkY: number
+    key: string
+    tiles: ChunkTile[]
   }
 }
 
@@ -56,10 +67,12 @@ export const terrainRules: TerrainRule[] = [
   { maxNoiseValue: 1, terrain: 'snow' },
 ]
 
-export const gameComponentStores: ComponentStore<GameComponentMap> = {
-  mapConfig: new Map(),
-  renderConfig: new Map(),
-  terrainConfig: new Map(),
-  position: new Map(),
-  tile: new Map(),
+export function createGameComponentStores(): ComponentStore<GameComponentMap> {
+  return {
+    mapConfig: new Map(),
+    renderConfig: new Map(),
+    terrainConfig: new Map(),
+    cameraState: new Map(),
+    chunk: new Map(),
+  }
 }

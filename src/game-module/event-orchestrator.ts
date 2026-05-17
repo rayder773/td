@@ -3,10 +3,14 @@ import type { GameComponentMap } from './internal-data/game-components'
 import type { World } from './internal-data/world'
 import type { WorldPatch } from './internal-data/world-patch'
 import type { GameModel } from './model/model'
-import type { AppStartedPayload } from './systems/map-generation-system'
+import type {
+  AppStartedPayload,
+  CameraPannedPayload,
+} from './systems/map-generation-system'
 
 export type GameEventPayloads = {
   'app.started': AppStartedPayload
+  'camera.panned': CameraPannedPayload
 }
 
 export type GameEventType = keyof GameEventPayloads

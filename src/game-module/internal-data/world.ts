@@ -51,6 +51,10 @@ export class World<Components extends ComponentSchema> {
         this.applyComponents(update.entity, update.components)
       }
 
+      if (patch.updateSingletonComponents !== undefined) {
+        this.applySingletonComponents(patch.updateSingletonComponents)
+      }
+
       for (const components of patch.createEntities ?? []) {
         const entity = this.createEntity()
         this.applyComponents(entity, components)
@@ -182,6 +186,26 @@ export class World<Components extends ComponentSchema> {
       if (component !== undefined) {
         this.addComponent(entity, type, component)
       }
+    }
+  }
+
+  private applySingletonComponents(
+    components: EntityComponentPatch<Components>,
+  ): void {
+    for (const type of Object.keys(components) as ComponentType<Components>[]) {
+      const component = components[type]
+
+      if (component === undefined) {
+        continue
+      }
+
+      const entity = this.queryOneComponent(type)?.entity
+
+      if (entity === undefined) {
+        throw new Error(`Cannot update missing singleton component "${type}"`)
+      }
+
+      this.addComponent(entity, type, component)
     }
   }
 }
