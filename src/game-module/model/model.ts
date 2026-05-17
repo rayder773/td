@@ -3,6 +3,7 @@ import type {
   ChunkTile,
   GameComponentMap,
   TerrainColors,
+  TerrainGenerationConfig,
   TerrainRule,
 } from '../internal-data/game-components'
 import type { World } from '../internal-data/world'
@@ -30,6 +31,7 @@ export type GameModel = {
   } | null
   terrainConfig: {
     terrainRules: TerrainRule[]
+    generationConfig: TerrainGenerationConfig
   } | null
   chunks: ModelChunk[]
 }

@@ -3,13 +3,14 @@ import type {
   TerrainRule,
   TerrainType,
 } from '../internal-data/game-components'
+import type { TerrainSample } from '../noise/terrain-noise'
 
 export function createChunkTiles(
   chunkX: number,
   chunkY: number,
   size: number,
   rules: TerrainRule[],
-  noise: (x: number, y: number) => number,
+  sampleTerrain: (x: number, y: number) => TerrainSample,
 ): ChunkTile[] {
   const tiles: ChunkTile[] = []
 
@@ -17,13 +18,13 @@ export function createChunkTiles(
     for (let localX = 0; localX < size; localX += 1) {
       const x = chunkX * size + localX
       const y = chunkY * size + localY
-      const noiseValue = noise(x, y)
+      const sample = sampleTerrain(x, y)
 
       tiles.push({
         x,
         y,
-        terrain: getTerrainFromRules(noiseValue, rules),
-        noiseValue,
+        terrain: sample.terrain ?? getTerrainFromRules(sample.height, rules),
+        noiseValue: sample.height,
       })
     }
   }

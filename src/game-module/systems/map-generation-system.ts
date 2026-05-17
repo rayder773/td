@@ -1,10 +1,14 @@
 import type { GameComponentMap } from '../internal-data/game-components'
-import { terrainColors, terrainRules } from '../internal-data/game-components'
+import {
+  terrainColors,
+  terrainGenerationConfig,
+  terrainRules,
+} from '../internal-data/game-components'
 import type { WorldPatch } from '../internal-data/world-patch'
 import { createChunkTiles } from '../model/chunk-generation'
 import type { ChunkRequest } from '../model/chunk-coordinates'
 import type { GameModel } from '../model/model'
-import { createTerrainNoise } from '../noise/terrain-noise'
+import { createTerrainSampler } from '../noise/terrain-noise'
 
 export type AppStartedPayload = {
   width: number
@@ -53,6 +57,7 @@ export function appStartSystem(
       {
         terrainConfig: {
           terrainRules,
+          generationConfig: terrainGenerationConfig,
         },
       },
       {
@@ -96,11 +101,10 @@ export function chunkGenerationSystem(
   }
 
   const generatedChunkKeys = new Set(model.chunks.map((chunk) => chunk.key))
-  const noise = createTerrainNoise({
-    seed: model.seed,
-    scale: 18,
-    octaves: 4,
-  })
+  const sampleTerrain = createTerrainSampler(
+    model.seed,
+    model.terrainConfig.generationConfig,
+  )
   const createEntities = payload.chunks
     .filter((chunk) => !generatedChunkKeys.has(chunk.key))
     .map((chunk) => ({
@@ -113,7 +117,7 @@ export function chunkGenerationSystem(
           chunk.chunkY,
           model.chunkSize,
           model.terrainConfig!.terrainRules,
-          noise,
+          sampleTerrain,
         ),
       },
     }))
