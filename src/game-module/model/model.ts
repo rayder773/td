@@ -41,9 +41,7 @@ const emptyModel: GameModel = {
 export function createGameModel(
   world: World<GameComponentMap>,
 ): ReadonlySignal<GameModel> {
-  return computed([world.version], () => {
-    console.log(11);
-    
+  return computed([world.version], () => {    
     const configQuery = world.queryOneComponent('mapConfig')
     const renderConfigQuery = world.queryOneComponent('renderConfig')
     const terrainConfigQuery = world.queryOneComponent('terrainConfig')
