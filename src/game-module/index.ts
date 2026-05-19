@@ -26,10 +26,9 @@ declare global {
   }
 }
 
-export function createGameModule(root: HTMLElement): void {
+export function createGameModule(): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-label', 'Generated terrain map')
-  root.replaceChildren(canvas)
 
   const world = new World<GameComponentMap>(createGameComponentStores())
   const model = createGameModel(world)
@@ -47,4 +46,6 @@ export function createGameModule(root: HTMLElement): void {
     model: model.get(),
     viewModel: viewModel.get(),
   })
+
+  return canvas
 }
