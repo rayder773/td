@@ -25,6 +25,11 @@ export type ChunksRequestedPayload = {
   chunks: ChunkRequest[]
 }
 
+export type BuildingSelectedPayload = {
+  id: string
+  name: string
+}
+
 const tileSize = 32
 const chunkSize = 16
 const generationMarginChunks = 1
@@ -123,4 +128,13 @@ export function chunkGenerationSystem(
     }))
 
   return { createEntities }
+}
+
+export function buildingSelectedSystem(
+  _model: GameModel,
+  payload: BuildingSelectedPayload,
+): WorldPatch<GameComponentMap> {
+  console.log('Building selected', payload)
+
+  return {}
 }

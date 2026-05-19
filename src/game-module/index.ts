@@ -10,6 +10,7 @@ import { createGameModel } from './model/model'
 import type { GameModel } from './model/model'
 import {
   appStartSystem,
+  buildingSelectedSystem,
   cameraPanSystem,
   chunkGenerationSystem,
 } from './systems/map-generation-system'
@@ -26,7 +27,12 @@ declare global {
   }
 }
 
-export function createGameModule(): HTMLCanvasElement {
+export type GameModule = {
+  canvas: HTMLCanvasElement
+  eventOrchestrator: EventOrchestrator
+}
+
+export function createGameModule(): GameModule {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-label', 'Generated terrain map')
 
@@ -36,6 +42,7 @@ export function createGameModule(): HTMLCanvasElement {
   const eventOrchestrator = new EventOrchestrator(world, model)
 
   eventOrchestrator.registerSystem('app.started', appStartSystem)
+  eventOrchestrator.registerSystem('building.selected', buildingSelectedSystem)
   eventOrchestrator.registerSystem('camera.panned', cameraPanSystem)
   eventOrchestrator.registerSystem('chunks.requested', chunkGenerationSystem)
   new BrowserAdapter(eventOrchestrator).start()
@@ -47,5 +54,8 @@ export function createGameModule(): HTMLCanvasElement {
     viewModel: viewModel.get(),
   })
 
-  return canvas
+  return {
+    canvas,
+    eventOrchestrator,
+  }
 }
