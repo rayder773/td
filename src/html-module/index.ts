@@ -1,7 +1,8 @@
 import { BrowserAdapter } from './adapters/browser-adapter'
 import { HtmlAdapter } from './adapters/html-adapter'
-import { EventOrchestrator } from './event-orchestrator'
+import { EventOrchestrator } from '../core/event-orchestrator'
 import { World } from '../core/world'
+import type { HtmlEventPayloads } from './events'
 import { createHtmlViewModel } from './view-model/view-model'
 import {
   buildingComponents,
@@ -12,7 +13,7 @@ import './styles.css'
 
 export type HtmlModule = {
   element: HTMLElement
-  eventOrchestrator: EventOrchestrator
+  eventOrchestrator: EventOrchestrator<HtmlEventPayloads>
 }
 
 export function createHtmlModule(): HtmlModule {
@@ -21,7 +22,7 @@ export function createHtmlModule(): HtmlModule {
 
   const world = createHtmlWorld()
   const viewModel = createHtmlViewModel(world)
-  const eventOrchestrator = new EventOrchestrator()
+  const eventOrchestrator = new EventOrchestrator<HtmlEventPayloads>()
   const htmlAdapter = new HtmlAdapter(element, viewModel)
 
   new BrowserAdapter(

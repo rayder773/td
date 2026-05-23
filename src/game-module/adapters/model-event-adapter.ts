@@ -1,5 +1,6 @@
 import type { ReadonlySignal, Unsubscribe } from '../../core/signal'
-import type { EventOrchestrator } from '../event-orchestrator'
+import type { EventOrchestrator } from '../../core/event-orchestrator'
+import type { GameEventPayloads } from '../events'
 import { createChunkKey, type ChunkRequest } from '../model/chunk-coordinates'
 import type { GameModel } from '../model/model'
 
@@ -7,14 +8,14 @@ type ModelReaction = (model: GameModel) => void
 
 export class ModelEventAdapter {
   private readonly model: ReadonlySignal<GameModel>
-  private readonly eventOrchestrator: EventOrchestrator
+  private readonly eventOrchestrator: EventOrchestrator<GameEventPayloads>
   private readonly reactions: ModelReaction[]
   private unsubscribe: Unsubscribe | null = null
   private readonly pendingChunkKeys = new Set<string>()
 
   constructor(
     model: ReadonlySignal<GameModel>,
-    eventOrchestrator: EventOrchestrator,
+    eventOrchestrator: EventOrchestrator<GameEventPayloads>,
   ) {
     this.model = model
     this.eventOrchestrator = eventOrchestrator

@@ -1,15 +1,16 @@
-import type { EventOrchestrator } from '../event-orchestrator'
+import type { EventOrchestrator } from '../../core/event-orchestrator'
 import type { HtmlEventRegistry } from '../dsl/event-registry'
+import type { HtmlEventPayloads } from '../events'
 
 export class BrowserAdapter {
   private readonly root: HTMLElement
   private readonly eventRegistry: HtmlEventRegistry
-  private readonly eventOrchestrator: EventOrchestrator
+  private readonly eventOrchestrator: EventOrchestrator<HtmlEventPayloads>
 
   constructor(
     root: HTMLElement,
     eventRegistry: HtmlEventRegistry,
-    eventOrchestrator: EventOrchestrator,
+    eventOrchestrator: EventOrchestrator<HtmlEventPayloads>,
   ) {
     this.root = root
     this.eventRegistry = eventRegistry

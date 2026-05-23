@@ -1,7 +1,8 @@
 import { BrowserAdapter } from './adapters/browser-adapter'
 import { CanvasAdapter } from './adapters/canvas-adapter'
 import { ModelEventAdapter } from './adapters/model-event-adapter'
-import { EventOrchestrator } from './event-orchestrator'
+import { EventOrchestrator } from '../core/event-orchestrator'
+import type { GameEventPayloads } from './events'
 import type { GameComponentMap } from './internal-data/game-components'
 import { createGameComponentStores } from './internal-data/game-components'
 import { World } from '../core/world'
@@ -29,7 +30,7 @@ declare global {
 
 export type GameModule = {
   canvas: HTMLCanvasElement
-  eventOrchestrator: EventOrchestrator
+  eventOrchestrator: EventOrchestrator<GameEventPayloads>
 }
 
 export function createGameModule(): GameModule {
@@ -39,12 +40,20 @@ export function createGameModule(): GameModule {
   const world = new World<GameComponentMap>(createGameComponentStores())
   const model = createGameModel(world)
   const viewModel = createGameViewModel(model)
-  const eventOrchestrator = new EventOrchestrator(world, model)
+  const eventOrchestrator = new EventOrchestrator<GameEventPayloads>()
 
-  eventOrchestrator.registerSystem('app.started', appStartSystem)
-  eventOrchestrator.registerSystem('building.selected', buildingSelectedSystem)
-  eventOrchestrator.registerSystem('camera.panned', cameraPanSystem)
-  eventOrchestrator.registerSystem('chunks.requested', chunkGenerationSystem)
+  eventOrchestrator.register('app.started', (payload) => {
+    world.applyPatch(appStartSystem(model.get(), payload))
+  })
+  eventOrchestrator.register('building.selected', (payload) => {
+    world.applyPatch(buildingSelectedSystem(model.get(), payload))
+  })
+  eventOrchestrator.register('camera.panned', (payload) => {
+    world.applyPatch(cameraPanSystem(model.get(), payload))
+  })
+  eventOrchestrator.register('chunks.requested', (payload) => {
+    world.applyPatch(chunkGenerationSystem(model.get(), payload))
+  })
   new BrowserAdapter(eventOrchestrator).start()
   new ModelEventAdapter(model, eventOrchestrator).start()
   new CanvasAdapter(canvas, viewModel)

@@ -1,12 +1,13 @@
-import type { EventOrchestrator } from '../event-orchestrator'
+import type { EventOrchestrator } from '../../core/event-orchestrator'
+import type { GameEventPayloads } from '../events'
 
 export class BrowserAdapter {
-  private readonly eventOrchestrator: EventOrchestrator
+  private readonly eventOrchestrator: EventOrchestrator<GameEventPayloads>
   private pendingDeltaX = 0
   private pendingDeltaY = 0
   private animationFrameId: number | null = null
 
-  constructor(eventOrchestrator: EventOrchestrator) {
+  constructor(eventOrchestrator: EventOrchestrator<GameEventPayloads>) {
     this.eventOrchestrator = eventOrchestrator
   }
 

@@ -8,7 +8,7 @@ export function createAppShellModule(root: HTMLElement): void {
   const gameModule = createGameModule()
   const htmlModule = createHtmlModule()
 
-  htmlModule.eventOrchestrator.subscribe('building.selected', (payload) => {
+  htmlModule.eventOrchestrator.register('building.selected', (payload) => {
     gameModule.eventOrchestrator.dispatch('building.selected', payload)
   })
 
