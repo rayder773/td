@@ -1,4 +1,4 @@
-import type { ComponentStore } from './types'
+import type { ComponentStore } from '../../core/world'
 
 export type TerrainType =
   | 'water'

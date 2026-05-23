@@ -4,7 +4,7 @@ import {
   terrainGenerationConfig,
   terrainRules,
 } from '../internal-data/game-components'
-import type { WorldPatch } from '../internal-data/world-patch'
+import type { WorldPatch } from '../../core/world'
 import { createChunkTiles } from '../model/chunk-generation'
 import type { ChunkRequest } from '../model/chunk-coordinates'
 import type { GameModel } from '../model/model'

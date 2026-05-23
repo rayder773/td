@@ -1,7 +1,6 @@
-import type { ReadonlySignal } from './core/signal'
+import type { ReadonlySignal } from '../core/signal'
 import type { GameComponentMap } from './internal-data/game-components'
-import type { World } from './internal-data/world'
-import type { WorldPatch } from './internal-data/world-patch'
+import type { World, WorldPatch } from '../core/world'
 import type { GameModel } from './model/model'
 import type {
   AppStartedPayload,

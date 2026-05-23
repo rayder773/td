@@ -1,4 +1,4 @@
-import { computed, type ReadonlySignal } from '../core/signal'
+import { computed, type ReadonlySignal } from '../../core/signal'
 import type { GameModel } from '../model/model'
 
 export type TileViewModel = {

@@ -1,4 +1,4 @@
-import type { ReadonlySignal, Unsubscribe } from '../core/signal'
+import type { ReadonlySignal, Unsubscribe } from '../../core/signal'
 import type { EventOrchestrator } from '../event-orchestrator'
 import { createChunkKey, type ChunkRequest } from '../model/chunk-coordinates'
 import type { GameModel } from '../model/model'

@@ -1,5 +1,6 @@
-import { computed, type ReadonlySignal } from '../../game-module/core/signal'
-import type { HtmlModel } from '../model/model'
+import { computed, type ReadonlySignal } from '../../core/signal'
+import type { World } from '../../core/world'
+import type { HtmlComponentMap } from '../world/components'
 
 export type HtmlEventDeclaration = {
   type: 'building.selected'
@@ -25,10 +26,14 @@ export type HtmlViewModelValue =
 export type HtmlViewModel = Record<string, HtmlViewModelValue>
 
 export function createHtmlViewModel(
-  model: ReadonlySignal<HtmlModel>,
+  world: World<HtmlComponentMap>,
 ): ReadonlySignal<HtmlViewModel> {
-  return computed([model], () => {
-    const htmlModel = model.get()
+  return computed([world.version], () => {
+    const buildings = world.queryComponents('building').map(({ components }) => {
+      const [building] = components
+
+      return building
+    })
 
     return {
       bottomPanel: {
@@ -39,7 +44,7 @@ export function createHtmlViewModel(
           'aria-label': 'Панель построек',
         },
       },
-      buildingList: htmlModel.buildings.map((building) => ({
+      buildingList: buildings.map((building) => ({
         key: `building:${building.id}`,
         tag: 'button',
         text: building.name,

@@ -1,8 +1,13 @@
 import { BrowserAdapter } from './adapters/browser-adapter'
 import { HtmlAdapter } from './adapters/html-adapter'
 import { EventOrchestrator } from './event-orchestrator'
-import { createHtmlModel, createHtmlWorld } from './model/model'
+import { World } from '../core/world'
 import { createHtmlViewModel } from './view-model/view-model'
+import {
+  buildingComponents,
+  createHtmlComponentStores,
+  type HtmlComponentMap,
+} from './world/components'
 import './styles.css'
 
 export type HtmlModule = {
@@ -15,8 +20,7 @@ export function createHtmlModule(): HtmlModule {
   element.className = 'html-module'
 
   const world = createHtmlWorld()
-  const model = createHtmlModel(world)
-  const viewModel = createHtmlViewModel(model)
+  const viewModel = createHtmlViewModel(world)
   const eventOrchestrator = new EventOrchestrator()
   const htmlAdapter = new HtmlAdapter(element, viewModel)
 
@@ -30,4 +34,14 @@ export function createHtmlModule(): HtmlModule {
     element,
     eventOrchestrator,
   }
+}
+
+function createHtmlWorld(): World<HtmlComponentMap> {
+  const world = new World<HtmlComponentMap>(createHtmlComponentStores())
+
+  world.applyPatch({
+    createEntities: buildingComponents.map((building) => ({ building })),
+  })
+
+  return world
 }

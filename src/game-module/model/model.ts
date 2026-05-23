@@ -1,4 +1,4 @@
-import { computed, type ReadonlySignal } from '../core/signal'
+import { computed, type ReadonlySignal } from '../../core/signal'
 import type {
   ChunkTile,
   GameComponentMap,
@@ -6,7 +6,7 @@ import type {
   TerrainGenerationConfig,
   TerrainRule,
 } from '../internal-data/game-components'
-import type { World } from '../internal-data/world'
+import type { World } from '../../core/world'
 
 export type ModelChunk = {
   chunkX: number

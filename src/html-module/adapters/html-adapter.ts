@@ -1,4 +1,4 @@
-import type { ReadonlySignal } from '../../game-module/core/signal'
+import type { ReadonlySignal } from '../../core/signal'
 import { element, list } from '../dsl/dsl'
 import { HtmlEventRegistry } from '../dsl/event-registry'
 import { reconcile } from '../dsl/reconcile'

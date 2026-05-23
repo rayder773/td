@@ -1,4 +1,4 @@
-import { Signal, type ReadonlySignal } from '../core/signal'
+import { Signal, type ReadonlySignal } from '../signal'
 import type {
   ComponentSchema,
   ComponentStore,

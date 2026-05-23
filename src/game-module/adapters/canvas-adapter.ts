@@ -1,4 +1,4 @@
-import type { ReadonlySignal } from '../core/signal'
+import type { ReadonlySignal } from '../../core/signal'
 import type { GameViewModel } from '../view-model/view-model'
 
 export class CanvasAdapter {
