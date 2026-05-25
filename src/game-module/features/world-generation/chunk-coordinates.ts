@@ -1,4 +1,4 @@
-import type { ModelChunk } from './model'
+import type { GeneratedWorldChunk } from '../../../Definitions'
 
 export type ChunkRequest = {
   chunkX: number
@@ -9,6 +9,6 @@ export type ChunkRequest = {
 export function createChunkKey(
   chunkX: number,
   chunkY: number,
-): ModelChunk['key'] {
+): GeneratedWorldChunk['key'] {
   return `${chunkX}:${chunkY}`
 }

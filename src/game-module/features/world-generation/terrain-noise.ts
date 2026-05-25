@@ -5,7 +5,7 @@ import type {
   TerrainGenerationConfig,
   TerrainNoiseLayerConfig,
   TerrainType,
-} from '../internal-data/game-components'
+} from '../../../Definitions'
 
 export type TerrainNoiseOptions = {
   seed: string

@@ -1,19 +1,19 @@
 import { computed, type ReadonlySignal } from '../../core/signal'
-import type {
-  ChunkTile,
-  GameComponentMap,
-  TerrainColors,
-  TerrainGenerationConfig,
-  TerrainRule,
-} from '../internal-data/game-components'
-import type { World } from '../../core/world'
+import {
+  chunkSize,
+  generationMarginChunks,
+  terrainColors,
+  terrainGenerationConfig,
+  terrainRules,
+  tileSize,
+  type GeneratedWorldChunk,
+  type TerrainColors,
+  type TerrainGenerationConfig,
+  type TerrainRule,
+} from '../../Definitions'
+import type { GameState } from '../state/game-state'
 
-export type ModelChunk = {
-  chunkX: number
-  chunkY: number
-  key: string
-  tiles: ChunkTile[]
-}
+export type ModelChunk = GeneratedWorldChunk
 
 export type GameModel = {
   screenWidth: number
@@ -28,71 +28,60 @@ export type GameModel = {
   } | null
   renderConfig: {
     terrainColors: TerrainColors
-  } | null
+  }
   terrainConfig: {
     terrainRules: TerrainRule[]
     generationConfig: TerrainGenerationConfig
-  } | null
+  }
   chunks: ModelChunk[]
 }
 
 const emptyModel: GameModel = {
   screenWidth: 0,
   screenHeight: 0,
-  tileSize: 32,
+  tileSize,
   seed: '',
-  chunkSize: 16,
-  generationMarginChunks: 1,
+  chunkSize,
+  generationMarginChunks,
   camera: null,
-  renderConfig: null,
-  terrainConfig: null,
+  renderConfig: {
+    terrainColors,
+  },
+  terrainConfig: {
+    terrainRules,
+    generationConfig: terrainGenerationConfig,
+  },
   chunks: [],
 }
 
 export function createGameModel(
-  world: World<GameComponentMap>,
+  gameState: GameState,
 ): ReadonlySignal<GameModel> {
-  return computed([world.version], () => {
-    const configQuery = world.queryOneComponent('mapConfig')
-    const renderConfigQuery = world.queryOneComponent('renderConfig')
-    const terrainConfigQuery = world.queryOneComponent('terrainConfig')
-    const cameraQuery = world.queryOneComponent('cameraState')
+  return computed([gameState.version], () => {
+    const viewport = gameState.getViewport()
+    const seed = gameState.getSeed()
+    const camera = gameState.getCamera()
 
-    if (
-      configQuery === undefined ||
-      renderConfigQuery === undefined ||
-      terrainConfigQuery === undefined ||
-      cameraQuery === undefined
-    ) {
+    if (seed === '' || camera === null) {
       return emptyModel
     }
 
-    const [config] = configQuery.components
-    const [renderConfig] = renderConfigQuery.components
-    const [terrainConfig] = terrainConfigQuery.components
-    const [camera] = cameraQuery.components
-    const chunks = world.queryComponents('chunk').map(({ components }) => {
-      const [chunk] = components
-
-      return {
-        chunkX: chunk.chunkX,
-        chunkY: chunk.chunkY,
-        key: chunk.key,
-        tiles: chunk.tiles,
-      }
-    })
-
     return {
-      screenWidth: config.screenWidth,
-      screenHeight: config.screenHeight,
-      tileSize: config.tileSize,
-      seed: config.seed,
-      chunkSize: config.chunkSize,
-      generationMarginChunks: config.generationMarginChunks,
+      screenWidth: viewport.width,
+      screenHeight: viewport.height,
+      tileSize,
+      seed,
+      chunkSize,
+      generationMarginChunks,
       camera,
-      renderConfig,
-      terrainConfig,
-      chunks,
+      renderConfig: {
+        terrainColors,
+      },
+      terrainConfig: {
+        terrainRules,
+        generationConfig: terrainGenerationConfig,
+      },
+      chunks: gameState.generatedWorld.getChunks(),
     }
   })
 }

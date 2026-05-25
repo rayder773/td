@@ -1,14 +1,8 @@
-import type { GameComponentMap } from '../internal-data/game-components'
-import {
-  terrainColors,
-  terrainGenerationConfig,
-  terrainRules,
-} from '../internal-data/game-components'
-import type { WorldPatch } from '../../core/world'
-import { createChunkTiles } from '../model/chunk-generation'
-import type { ChunkRequest } from '../model/chunk-coordinates'
+import type { ChunkRequest } from '../features/world-generation'
 import type { GameModel } from '../model/model'
-import { createTerrainSampler } from '../noise/terrain-noise'
+import type { GameState } from '../state/game-state'
+import { buildings } from '../../Definitions'
+import { WorldGenerator } from '../features/world-generation'
 
 export type AppStartedPayload = {
   width: number
@@ -30,111 +24,46 @@ export type BuildingSelectedPayload = {
   name: string
 }
 
-const tileSize = 32
-const chunkSize = 16
-const generationMarginChunks = 1
+const worldGenerator = new WorldGenerator()
 
 export function appStartSystem(
-  model: GameModel,
+  gameState: GameState,
   payload: AppStartedPayload,
-): WorldPatch<GameComponentMap> {
-  if (model.seed !== '') {
-    return {}
-  }
-
-  return {
-    createEntities: [
-      {
-        mapConfig: {
-          screenWidth: payload.width,
-          screenHeight: payload.height,
-          tileSize,
-          seed: payload.seed,
-          chunkSize,
-          generationMarginChunks,
-        },
-      },
-      {
-        renderConfig: {
-          terrainColors,
-        },
-      },
-      {
-        terrainConfig: {
-          terrainRules,
-          generationConfig: terrainGenerationConfig,
-        },
-      },
-      {
-        cameraState: {
-          x: 0,
-          y: 0,
-        },
-      },
-    ],
-  }
+): void {
+  gameState.start(payload)
 }
 
 export function cameraPanSystem(
-  model: GameModel,
+  gameState: GameState,
   payload: CameraPannedPayload,
-): WorldPatch<GameComponentMap> {
-  if (model.camera === null) {
-    return {}
-  }
-
-  return {
-    updateSingletonComponents: {
-      cameraState: {
-        x: model.camera.x + payload.deltaX,
-        y: model.camera.y + payload.deltaY,
-      },
-    },
-  }
+): void {
+  gameState.panCamera(payload)
 }
 
 export function chunkGenerationSystem(
+  gameState: GameState,
   model: GameModel,
   payload: ChunksRequestedPayload,
-): WorldPatch<GameComponentMap> {
-  if (
-    model.terrainConfig === null ||
-    model.seed === '' ||
-    payload.chunks.length === 0
-  ) {
-    return {}
+): void {
+  if (model.seed === '' || payload.chunks.length === 0) {
+    return
   }
 
   const generatedChunkKeys = new Set(model.chunks.map((chunk) => chunk.key))
-  const sampleTerrain = createTerrainSampler(
-    model.seed,
-    model.terrainConfig.generationConfig,
-  )
-  const createEntities = payload.chunks
+  const chunks = payload.chunks
     .filter((chunk) => !generatedChunkKeys.has(chunk.key))
-    .map((chunk) => ({
-      chunk: {
-        chunkX: chunk.chunkX,
-        chunkY: chunk.chunkY,
-        key: chunk.key,
-        tiles: createChunkTiles(
-          chunk.chunkX,
-          chunk.chunkY,
-          model.chunkSize,
-          model.terrainConfig!.terrainRules,
-          sampleTerrain,
-        ),
-      },
-    }))
+  const generatedChunks = worldGenerator.generateChunks(model.seed, chunks)
 
-  return { createEntities }
+  gameState.addGeneratedChunks(generatedChunks)
 }
 
 export function buildingSelectedSystem(
   _model: GameModel,
   payload: BuildingSelectedPayload,
-): WorldPatch<GameComponentMap> {
-  console.log('Building selected', payload)
+): void {
+  if (buildings[payload.id] === undefined) {
+    return
+  }
 
-  return {}
+  console.log('Building selected', payload)
 }

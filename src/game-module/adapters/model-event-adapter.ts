@@ -1,7 +1,10 @@
 import type { ReadonlySignal, Unsubscribe } from '../../core/signal'
 import type { EventOrchestrator } from '../../core/event-orchestrator'
 import type { GameEventPayloads } from '../events'
-import { createChunkKey, type ChunkRequest } from '../model/chunk-coordinates'
+import {
+  createChunkKey,
+  type ChunkRequest,
+} from '../features/world-generation'
 import type { GameModel } from '../model/model'
 
 type ModelReaction = (model: GameModel) => void

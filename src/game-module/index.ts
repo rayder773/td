@@ -4,8 +4,6 @@ import { ModelEventAdapter } from './adapters/model-event-adapter'
 import { EventOrchestrator } from '../core/event-orchestrator'
 import type { GameEventPayloads } from './events'
 import type { GameComponentMap } from './internal-data/game-components'
-import { createGameComponentStores } from './internal-data/game-components'
-import { World } from '../core/world'
 import type { WorldSnapshot } from '../core/world'
 import { createGameModel } from './model/model'
 import type { GameModel } from './model/model'
@@ -17,10 +15,12 @@ import {
 } from './systems/map-generation-system'
 import { createGameViewModel } from './view-model/view-model'
 import type { GameViewModel } from './view-model/view-model'
+import { gameState, type GameStateSnapshot } from './state/game-state'
 
 declare global {
   interface Window {
     towerDebug?: () => {
+      gameState: GameStateSnapshot
       world: WorldSnapshot<GameComponentMap>
       model: GameModel
       viewModel: GameViewModel
@@ -37,28 +37,28 @@ export function createGameModule(): GameModule {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-label', 'Generated terrain map')
 
-  const world = new World<GameComponentMap>(createGameComponentStores())
-  const model = createGameModel(world)
+  const model = createGameModel(gameState)
   const viewModel = createGameViewModel(model)
   const eventOrchestrator = new EventOrchestrator<GameEventPayloads>()
 
   eventOrchestrator.register('app.started', (payload) => {
-    world.applyPatch(appStartSystem(model.get(), payload))
+    appStartSystem(gameState, payload)
   })
   eventOrchestrator.register('building.selected', (payload) => {
-    world.applyPatch(buildingSelectedSystem(model.get(), payload))
+    buildingSelectedSystem(model.get(), payload)
   })
   eventOrchestrator.register('camera.panned', (payload) => {
-    world.applyPatch(cameraPanSystem(model.get(), payload))
+    cameraPanSystem(gameState, payload)
   })
   eventOrchestrator.register('chunks.requested', (payload) => {
-    world.applyPatch(chunkGenerationSystem(model.get(), payload))
+    chunkGenerationSystem(gameState, model.get(), payload)
   })
   new BrowserAdapter(eventOrchestrator).start()
   new ModelEventAdapter(model, eventOrchestrator).start()
   new CanvasAdapter(canvas, viewModel)
   window.towerDebug = () => ({
-    world: world.snapshot(),
+    gameState: gameState.snapshot(),
+    world: gameState.world.snapshot(),
     model: model.get(),
     viewModel: viewModel.get(),
   })

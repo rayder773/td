@@ -27,7 +27,7 @@ export function createGameViewModel(
     const renderConfig = gameModel.renderConfig
     const camera = gameModel.camera
 
-    if (renderConfig === null || camera === null) {
+    if (camera === null) {
       return {
         screenWidth: gameModel.screenWidth,
         screenHeight: gameModel.screenHeight,

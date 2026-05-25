@@ -2,8 +2,8 @@ import type {
   ChunkTile,
   TerrainRule,
   TerrainType,
-} from '../internal-data/game-components'
-import type { TerrainSample } from '../noise/terrain-noise'
+} from '../../../Definitions'
+import type { TerrainSample } from './terrain-noise'
 
 export function createChunkTiles(
   chunkX: number,

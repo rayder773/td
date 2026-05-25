@@ -1,4 +1,5 @@
 import type { ComponentStore } from '../../core/world'
+import { buildings } from '../../Definitions'
 
 export type BuildingComponent = {
   id: string
@@ -9,12 +10,12 @@ export type HtmlComponentMap = {
   building: BuildingComponent
 }
 
-export const buildingComponents: BuildingComponent[] = [
-  { id: 'tower', name: 'Башня' },
-  { id: 'wall', name: 'Стена' },
-  { id: 'barracks', name: 'Казарма' },
-  { id: 'farm', name: 'Ферма' },
-]
+export const buildingComponents: BuildingComponent[] = Object.values(
+  buildings,
+).map((building) => ({
+  id: building.key,
+  name: building.name,
+}))
 
 export function createHtmlComponentStores(): ComponentStore<HtmlComponentMap> {
   return {
