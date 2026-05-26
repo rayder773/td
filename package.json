@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node --experimental-strip-types src/type-tests/run.ts",
     "preview": "vite preview"
   },
   "devDependencies": {
