@@ -1,3 +1,5 @@
+import type {} from '../core/events/connect-events.type-test'
+
 type TestCase = {
   name: string
   run: () => void
