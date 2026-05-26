@@ -1,7 +1,10 @@
 import type { ReadonlySignal } from '../../core/signal'
-import { element, list } from '../dsl/dsl'
-import { HtmlEventRegistry } from '../dsl/event-registry'
-import { reconcile } from '../dsl/reconcile'
+import {
+  element,
+  HtmlEventRegistry,
+  list,
+  reconcile,
+} from '../../core/html-dsl'
 import type { HtmlViewModel } from '../view-model/view-model'
 
 const layout = [element('bottomPanel', [list('buildingList')])]

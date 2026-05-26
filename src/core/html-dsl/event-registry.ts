@@ -1,4 +1,4 @@
-import type { HtmlElementViewModel } from '../view-model/view-model'
+import type { HtmlElementViewModel } from './dsl'
 
 export class HtmlEventRegistry {
   private readonly elements = new Map<string, HtmlElementViewModel>()

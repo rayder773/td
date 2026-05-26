@@ -1,5 +1,5 @@
 import type { EventOrchestrator } from '../../core/event-orchestrator'
-import type { HtmlEventRegistry } from '../dsl/event-registry'
+import type { HtmlEventRegistry } from '../../core/html-dsl'
 import type { HtmlEventPayloads } from '../events'
 
 export class BrowserAdapter {

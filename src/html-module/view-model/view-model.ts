@@ -1,29 +1,14 @@
 import { computed, type ReadonlySignal } from '../../core/signal'
 import type { World } from '../../core/world'
+import type { HtmlViewModel } from '../../core/html-dsl/dsl'
 import type { HtmlComponentMap } from '../world/components'
 
-export type HtmlEventDeclaration = {
-  type: 'building.selected'
-  payload: {
-    id: string
-    name: string
-  }
-}
-
-export type HtmlElementViewModel = {
-  key: string
-  tag: keyof HTMLElementTagNameMap
-  text?: string
-  className?: string
-  attributes?: Record<string, string>
-  events?: Partial<Record<'click', HtmlEventDeclaration>>
-}
-
-export type HtmlViewModelValue =
-  | HtmlElementViewModel
-  | HtmlElementViewModel[]
-
-export type HtmlViewModel = Record<string, HtmlViewModelValue>
+export type {
+  HtmlElementViewModel,
+  HtmlEventDeclaration,
+  HtmlViewModel,
+  HtmlViewModelValue,
+} from '../../core/html-dsl/dsl'
 
 export function createHtmlViewModel(
   world: World<HtmlComponentMap>,

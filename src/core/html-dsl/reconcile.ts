@@ -1,4 +1,4 @@
-import type { HtmlElementViewModel, HtmlViewModel } from '../view-model/view-model'
+import type { HtmlElementViewModel, HtmlViewModel } from './dsl'
 import type { HtmlEventRegistry } from './event-registry'
 import type { HtmlDslNode } from './dsl'
 
