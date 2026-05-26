@@ -1,4 +1,4 @@
-import type { GeneratedWorldChunk } from '../../../Definitions'
+import type { GeneratedWorldChunk } from '../../Definitions'
 
 export type ChunkRequest = {
   chunkX: number

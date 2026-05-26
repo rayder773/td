@@ -4,7 +4,7 @@ import type { GameEventPayloads } from '../events'
 import {
   createChunkKey,
   type ChunkRequest,
-} from '../features/world-generation'
+} from '../../features/world-generation'
 import type { GameModel } from '../model/model'
 
 type ModelReaction = (model: GameModel) => void

@@ -1,5 +1,5 @@
-import { Signal, type ReadonlySignal } from '../../../core/signal'
-import type { GeneratedWorldChunk } from '../../../Definitions'
+import { Signal, type ReadonlySignal } from '../../core/signal'
+import type { GeneratedWorldChunk } from '../../Definitions'
 
 export type GeneratedWorldSnapshot = {
   version: number

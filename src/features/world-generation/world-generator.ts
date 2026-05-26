@@ -3,7 +3,7 @@ import {
   terrainGenerationConfig,
   terrainRules,
   type GeneratedWorldChunk,
-} from '../../../Definitions'
+} from '../../Definitions'
 import { createChunkTiles } from './chunk-generation'
 import type { ChunkRequest } from './chunk-coordinates'
 import { createTerrainSampler } from './terrain-noise'

@@ -3,7 +3,7 @@ import { World, type WorldSnapshot } from '../../core/world'
 import {
   GeneratedWorldStore,
   type GeneratedWorldSnapshot,
-} from '../features/world-generation'
+} from '../../features/world-generation'
 import {
   createGameComponentStores,
   type GameComponentMap,

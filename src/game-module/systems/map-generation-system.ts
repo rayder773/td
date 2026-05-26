@@ -1,8 +1,8 @@
-import type { ChunkRequest } from '../features/world-generation'
+import type { ChunkRequest } from '../../features/world-generation'
 import type { GameModel } from '../model/model'
 import type { GameState } from '../state/game-state'
 import { buildings } from '../../Definitions'
-import { WorldGenerator } from '../features/world-generation'
+import { WorldGenerator } from '../../features/world-generation'
 
 export type AppStartedPayload = {
   width: number

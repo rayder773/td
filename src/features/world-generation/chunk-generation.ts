@@ -2,7 +2,7 @@ import type {
   ChunkTile,
   TerrainRule,
   TerrainType,
-} from '../../../Definitions'
+} from '../../Definitions'
 import type { TerrainSample } from './terrain-noise'
 
 export function createChunkTiles(
