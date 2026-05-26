@@ -1,4 +1,7 @@
-import type { EventOrchestrator } from '../../core/event-orchestrator'
+import type {
+  EventOrchestrator,
+  EventType,
+} from '../../core/event-orchestrator'
 import type { HtmlEventRegistry } from '../../core/html-dsl'
 import type { HtmlEventPayloads } from '../events'
 
@@ -41,9 +44,11 @@ export class BrowserAdapter {
       return
     }
 
+    const eventType = eventDeclaration.type as EventType<HtmlEventPayloads>
+
     this.eventOrchestrator.dispatch(
-      eventDeclaration.type,
-      eventDeclaration.payload,
+      eventType,
+      eventDeclaration.payload as HtmlEventPayloads[typeof eventType],
     )
   }
 }

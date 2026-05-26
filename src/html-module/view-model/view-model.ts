@@ -1,6 +1,6 @@
 import { computed, type ReadonlySignal } from '../../core/signal'
 import type { World } from '../../core/world'
-import type { HtmlViewModel } from '../../core/html-dsl/dsl'
+import type { HtmlViewModel } from '../../core/html-dsl'
 import type { HtmlComponentMap } from '../world/components'
 
 export type {
@@ -8,7 +8,7 @@ export type {
   HtmlEventDeclaration,
   HtmlViewModel,
   HtmlViewModelValue,
-} from '../../core/html-dsl/dsl'
+} from '../../core/html-dsl'
 
 export function createHtmlViewModel(
   world: World<HtmlComponentMap>,

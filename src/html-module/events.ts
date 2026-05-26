@@ -1,5 +1,6 @@
-import type { HtmlEventDeclaration } from './view-model/view-model'
-
 export type HtmlEventPayloads = {
-  'building.selected': HtmlEventDeclaration['payload']
+  'building.selected': {
+    id: string
+    name: string
+  }
 }

@@ -10,11 +10,8 @@ export type HtmlDslNode =
     }
 
 export type HtmlEventDeclaration = {
-  type: 'building.selected'
-  payload: {
-    id: string
-    name: string
-  }
+  type: string
+  payload: unknown
 }
 
 export type HtmlElementViewModel = {
