@@ -22,6 +22,7 @@ import { runFootprintSpecs } from '../features/build-placement/footprint.spec'
 import { runPlacementValidationSpecs } from '../features/build-placement/validation.spec'
 import type { BuildingsModel } from '../features/buildings'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
+import { runEventOrchestratorSpecs } from '../core/events/event-orchestrator.spec'
 
 type TestCase = {
   name: string
@@ -231,6 +232,10 @@ class TestCanvasContext {
 }
 
 const tests: TestCase[] = [
+  {
+    name: 'event orchestrator',
+    run: runEventOrchestratorSpecs,
+  },
   {
     name: 'build-placement footprint',
     run: runFootprintSpecs,

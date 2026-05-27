@@ -6,6 +6,10 @@ export type EventListener<
   Type extends EventType<EventPayloads>,
 > = (payload: EventPayloads[Type]) => void
 
+export type EventListenerMap<EventPayloads extends object> = Partial<{
+  [Type in EventType<EventPayloads>]: EventListener<EventPayloads, Type>
+}>
+
 export class EventOrchestrator<EventPayloads extends object> {
   private readonly listeners = new Map<
     EventType<EventPayloads>,
@@ -22,7 +26,36 @@ export class EventOrchestrator<EventPayloads extends object> {
   register<Type extends EventType<EventPayloads>>(
     type: Type,
     listener: EventListener<EventPayloads, Type>,
+  ): () => void
+
+  register(listeners: EventListenerMap<EventPayloads>): () => void
+
+  register<Type extends EventType<EventPayloads>>(
+    typeOrListeners: Type | EventListenerMap<EventPayloads>,
+    listener?: EventListener<EventPayloads, Type>,
   ): () => void {
+    if (typeof typeOrListeners !== 'string') {
+      const unregisterAll = Object.entries(typeOrListeners).map(
+        ([type, entry]) => {
+          if (entry === undefined) {
+            return () => {}
+          }
+
+          return this.register(
+            type as Type,
+            entry as EventListener<EventPayloads, Type>,
+          )
+        },
+      )
+
+      return () => {
+        for (const unregister of unregisterAll) {
+          unregister()
+        }
+      }
+    }
+
+    const type = typeOrListeners
     const listeners = this.listeners.get(type) ?? new Set()
 
     listeners.add(listener as EventListener<EventPayloads, EventType<EventPayloads>>)
