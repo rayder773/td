@@ -12,6 +12,8 @@ import type { CanvasLayerViewModel } from '../app-shell-module/surfaces/canvas/t
 import type { HtmlSlotContribution } from '../app-shell-module/surfaces/html/types'
 import type { CameraModel } from '../features/camera'
 import type { WorldGenerationModel } from '../features/world-generation'
+import { runFootprintSpecs } from '../features/build-placement/footprint.spec'
+import { runPlacementValidationSpecs } from '../features/build-placement/validation.spec'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
 
 type TestCase = {
@@ -216,6 +218,14 @@ class TestCanvasContext {
 }
 
 const tests: TestCase[] = [
+  {
+    name: 'build-placement footprint',
+    run: runFootprintSpecs,
+  },
+  {
+    name: 'build-placement validation',
+    run: runPlacementValidationSpecs,
+  },
   {
     name: 'buildings commands',
     run: runBuildingsCommandSpecs,
