@@ -2,13 +2,14 @@ import type { EventOrchestrator } from '../../core/event-orchestrator'
 import { panCamera } from './actions/pan-camera'
 import { resizeViewport } from './actions/resize-viewport'
 import type { CameraEventPayloads } from './events'
+import type { CameraWorldSize } from './model'
 import type { CameraState } from './state'
 
 export function registerCameraEventActions(
   events: EventOrchestrator<CameraEventPayloads>,
   dependencies: {
     state: CameraState
-    getWorldSize: () => { width: number; height: number }
+    getWorldSize: () => CameraWorldSize
   },
 ): () => void {
   return events.register({

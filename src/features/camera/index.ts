@@ -2,11 +2,11 @@ import { EventOrchestrator } from '../../core/event-orchestrator'
 import { CameraBrowserAdapter } from './browser-adapter'
 import type { CameraEventPayloads } from './events'
 import { createCameraModel } from './model'
-import type { CameraModel } from './model'
+import type { CameraModel, CameraWorldSize } from './model'
 import { registerCameraEventActions } from './register-event-actions'
 import { CameraState } from './state'
 
-export type { CameraModel }
+export type { CameraModel, CameraWorldSize }
 
 export type CameraFeature = {
   events: EventOrchestrator<CameraEventPayloads>
@@ -16,7 +16,7 @@ export type CameraFeature = {
 }
 
 export function createCameraFeature(dependencies: {
-  getWorldSize: () => { width: number; height: number }
+  getWorldSize: () => CameraWorldSize
 }): CameraFeature {
   const events = new EventOrchestrator<CameraEventPayloads>()
   const state = new CameraState()
