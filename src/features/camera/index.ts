@@ -22,7 +22,7 @@ export function createCameraFeature(dependencies: {
   const state = new CameraState()
   const model = createCameraModel(state.snapshot)
   const browserAdapter = new CameraBrowserAdapter(events)
-  const unregister = registerCameraEventActions(events, {
+  registerCameraEventActions(events, {
     state,
     getWorldSize: dependencies.getWorldSize,
   })
@@ -34,7 +34,6 @@ export function createCameraFeature(dependencies: {
       browserAdapter.start()
     },
     stop: () => {
-      unregister()
       browserAdapter.stop()
     },
   }
