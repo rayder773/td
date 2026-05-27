@@ -3,6 +3,7 @@ import { CameraBrowserAdapter } from './browser-adapter'
 import type { CameraEventPayloads } from './events'
 import { createCameraModel } from './model'
 import type { CameraModel } from './model'
+import { registerCameraEventActions } from './register-event-actions'
 import { CameraState } from './state'
 
 export type { CameraModel }
@@ -14,17 +15,21 @@ export type CameraFeature = {
   stop: () => void
 }
 
-export function createCameraFeature(): CameraFeature {
+export function createCameraFeature(dependencies?: {
+  getWorldSize: () => { width: number; height: number }
+}): CameraFeature {
   const events = new EventOrchestrator<CameraEventPayloads>()
   const state = new CameraState()
   const model = createCameraModel(state.snapshot)
   const browserAdapter = new CameraBrowserAdapter(events)
-
-  events.register('camera.viewportResized', ({ width, height }) => {
-    state.setViewport(width, height)
-  })
-  events.register('camera.panned', ({ deltaX, deltaY }) => {
-    state.pan(deltaX, deltaY)
+  const unregister = registerCameraEventActions(events, {
+    state,
+    getWorldSize:
+      dependencies?.getWorldSize ??
+      (() => ({
+        width: Number.POSITIVE_INFINITY,
+        height: Number.POSITIVE_INFINITY,
+      })),
   })
 
   return {
@@ -34,6 +39,7 @@ export function createCameraFeature(): CameraFeature {
       browserAdapter.start()
     },
     stop: () => {
+      unregister()
       browserAdapter.stop()
     },
   }

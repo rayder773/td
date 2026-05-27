@@ -25,11 +25,11 @@ export class CameraState {
     }))
   }
 
-  pan(deltaX: number, deltaY: number): void {
+  setPosition(x: number, y: number): void {
     this.snapshotSignal.update((snapshot) => ({
       ...snapshot,
-      x: Math.max(0, snapshot.x + deltaX),
-      y: Math.max(0, snapshot.y + deltaY),
+      x,
+      y,
     }))
   }
 }

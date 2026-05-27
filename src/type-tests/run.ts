@@ -23,6 +23,7 @@ import { runPlacementValidationSpecs } from '../features/build-placement/validat
 import type { BuildingsModel } from '../features/buildings'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
 import { runEventOrchestratorSpecs } from '../core/events/event-orchestrator.spec'
+import { runCameraBoundsSpecs } from '../features/camera/camera-bounds.spec'
 
 type TestCase = {
   name: string
@@ -247,6 +248,10 @@ const tests: TestCase[] = [
   {
     name: 'buildings commands',
     run: runBuildingsCommandSpecs,
+  },
+  {
+    name: 'camera bounds',
+    run: runCameraBoundsSpecs,
   },
   {
     name: 'createBuildPlacementHtmlSlots exposes building buttons',
