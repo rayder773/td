@@ -12,8 +12,14 @@ import type { CanvasLayerViewModel } from '../app-shell-module/surfaces/canvas/t
 import type { HtmlSlotContribution } from '../app-shell-module/surfaces/html/types'
 import type { CameraModel } from '../features/camera'
 import type { WorldGenerationModel } from '../features/world-generation'
+import {
+  createBuildPlacementCanvasLayer,
+  createBuildPlacementHtmlSlots,
+} from '../features/build-placement'
+import type { BuildPlacementStateSnapshot } from '../features/build-placement'
 import { runFootprintSpecs } from '../features/build-placement/footprint.spec'
 import { runPlacementValidationSpecs } from '../features/build-placement/validation.spec'
+import type { BuildingsModel } from '../features/buildings'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
 
 type TestCase = {
@@ -229,6 +235,70 @@ const tests: TestCase[] = [
   {
     name: 'buildings commands',
     run: runBuildingsCommandSpecs,
+  },
+  {
+    name: 'createBuildPlacementHtmlSlots exposes building buttons',
+    run: () => {
+      const state = new Signal<BuildPlacementStateSnapshot>({
+        selectedDefinitionId: 'tower',
+        pointerScreenPosition: null,
+      })
+
+      const contribution = createBuildPlacementHtmlSlots(state).get()[0]
+      const tower = contribution.viewModel['build-placement:building:tower']
+
+      assertEqual(contribution.slot, 'bottomPanel', 'slot')
+      assertEqual(contribution.nodes.length, 4, 'button count')
+      assertEqual(Array.isArray(tower), false, 'tower item shape')
+
+      if (Array.isArray(tower) || tower === undefined) {
+        throw new Error('expected tower button')
+      }
+
+      assertEqual(tower.text, 'Башня', 'tower button text')
+      assertEqual(
+        tower.className,
+        'build-panel__item build-panel__item--selected',
+        'selected tower class',
+      )
+    },
+  },
+  {
+    name: 'createBuildPlacementCanvasLayer previews valid footprint cells',
+    run: () => {
+      const state = new Signal<BuildPlacementStateSnapshot>({
+        selectedDefinitionId: 'wall',
+        pointerScreenPosition: { x: 5, y: 5 },
+      })
+      const camera = new Signal<CameraModel>({
+        x: 0,
+        y: 0,
+        viewportWidth: 100,
+        viewportHeight: 100,
+        screenPointToWorldPoint: (point) => point,
+      })
+      const world = new Signal<WorldGenerationModel>({
+        ...createWorldModel(),
+        getTerrainAtTile: () => 'grass',
+      })
+      const buildings = new Signal<BuildingsModel>({
+        buildings: [],
+        occupiedCells: new Set(),
+        isOccupied: () => false,
+      })
+
+      const layer = createBuildPlacementCanvasLayer(
+        state,
+        camera,
+        world,
+        buildings,
+      ).get()[0]
+
+      assertEqual(layer.id, 'build-placement-preview', 'preview layer id')
+      assertEqual(layer.zIndex, 30, 'preview layer zIndex')
+      assertEqual(layer.rectangles.length, 1, 'preview rectangle count')
+      assertEqual(layer.rectangles[0].color, '#8f9aa888', 'valid preview color')
+    },
   },
   {
     name: 'sortCanvasLayers sorts by zIndex without mutating input',
