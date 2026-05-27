@@ -12,6 +12,7 @@ import type { CanvasLayerViewModel } from '../app-shell-module/surfaces/canvas/t
 import type { HtmlSlotContribution } from '../app-shell-module/surfaces/html/types'
 import type { CameraModel } from '../features/camera'
 import type { WorldGenerationModel } from '../features/world-generation'
+import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
 
 type TestCase = {
   name: string
@@ -215,6 +216,10 @@ class TestCanvasContext {
 }
 
 const tests: TestCase[] = [
+  {
+    name: 'buildings commands',
+    run: runBuildingsCommandSpecs,
+  },
   {
     name: 'sortCanvasLayers sorts by zIndex without mutating input',
     run: () => {
