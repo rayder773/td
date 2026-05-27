@@ -22,6 +22,11 @@ export type HtmlViewModelValue =
 
 export type HtmlViewModel = Record<string, HtmlViewModelValue>
 
+export type HtmlSurfaceViewModel = {
+  layout: HtmlDslNode[]
+  viewModel: HtmlViewModel
+}
+
 export type HtmlSlotContribution = {
   slot: HtmlSlotName
   nodes: HtmlDslNode[]

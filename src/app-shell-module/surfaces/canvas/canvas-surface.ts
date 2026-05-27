@@ -5,6 +5,11 @@ import type { CanvasLayerViewModel, CanvasViewModel } from './types'
 export class CanvasSurface {
   readonly element: HTMLCanvasElement
   private readonly context: CanvasRenderingContext2D
+  private displayWidth: number | null = null
+  private displayHeight: number | null = null
+  private backingWidth: number | null = null
+  private backingHeight: number | null = null
+  private pixelRatio: number | null = null
 
   constructor(viewModel: ReadonlySignal<CanvasViewModel>) {
     const canvas = document.createElement('canvas')
@@ -23,14 +28,33 @@ export class CanvasSurface {
   }
 
   private render(viewModel: CanvasViewModel): void {
+    if (viewModel.width === 0 || viewModel.height === 0) {
+      return
+    }
+
     const pixelRatio = window.devicePixelRatio || 1
+    const backingWidth = Math.round(viewModel.width * pixelRatio)
+    const backingHeight = Math.round(viewModel.height * pixelRatio)
 
-    this.element.width = Math.round(viewModel.width * pixelRatio)
-    this.element.height = Math.round(viewModel.height * pixelRatio)
-    this.element.style.width = `${viewModel.width}px`
-    this.element.style.height = `${viewModel.height}px`
+    if (
+      this.displayWidth !== viewModel.width ||
+      this.displayHeight !== viewModel.height ||
+      this.backingWidth !== backingWidth ||
+      this.backingHeight !== backingHeight ||
+      this.pixelRatio !== pixelRatio
+    ) {
+      this.element.width = backingWidth
+      this.element.height = backingHeight
+      this.element.style.width = `${viewModel.width}px`
+      this.element.style.height = `${viewModel.height}px`
+      this.context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+      this.displayWidth = viewModel.width
+      this.displayHeight = viewModel.height
+      this.backingWidth = backingWidth
+      this.backingHeight = backingHeight
+      this.pixelRatio = pixelRatio
+    }
 
-    this.context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
     this.context.clearRect(0, 0, viewModel.width, viewModel.height)
 
     const layers = [...viewModel.layers].sort((left, right) => {

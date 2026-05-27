@@ -2,24 +2,22 @@ import { computed, type ReadonlySignal } from '../../../core/signal'
 import {
   element,
   HtmlEventRegistry,
-  list,
   reconcile,
   type HtmlDslNode,
 } from '../../../core/html-dsl'
 import type {
-  HtmlElementViewModel,
   HtmlSlotContribution,
+  HtmlSlotName,
+  HtmlSurfaceViewModel,
   HtmlViewModel,
 } from './types'
 
-const appShellHtml = element('appShellHtml', [
-  element('hudSlot', [list('hud')]),
-  element('leftPanelSlot', [list('leftPanel')]),
-  element('rightPanelSlot', [list('rightPanel')]),
-  element('bottomPanelSlot', [list('bottomPanel')]),
-])
-
-const layout = [appShellHtml]
+const slotKeys: Record<HtmlSlotName, string> = {
+  hud: 'hudSlot',
+  leftPanel: 'leftPanelSlot',
+  rightPanel: 'rightPanelSlot',
+  bottomPanel: 'bottomPanelSlot',
+}
 
 const shellViewModel: HtmlViewModel = {
   appShellHtml: {
@@ -47,81 +45,56 @@ const shellViewModel: HtmlViewModel = {
     tag: 'div',
     className: 'html-slot html-slot--bottom-panel',
   },
-  hud: [],
-  leftPanel: [],
-  rightPanel: [],
-  bottomPanel: [],
 }
 
 export class HtmlSurface {
   readonly element: HTMLDivElement
   readonly eventRegistry = new HtmlEventRegistry()
 
-  constructor(viewModel: ReadonlySignal<HtmlViewModel>) {
+  constructor(surfaceModel: ReadonlySignal<HtmlSurfaceViewModel>) {
     this.element = document.createElement('div')
     this.element.className = 'html-surface'
 
-    viewModel.subscribe((value) => {
-      reconcile(this.element, layout, value, this.eventRegistry)
+    surfaceModel.subscribe((value) => {
+      reconcile(
+        this.element,
+        value.layout,
+        value.viewModel,
+        this.eventRegistry,
+      )
     })
   }
 }
 
 export function createHtmlViewModel(
   contributionSignals: ReadonlySignal<HtmlSlotContribution[]>[],
-): ReadonlySignal<HtmlViewModel> {
+): ReadonlySignal<HtmlSurfaceViewModel> {
   return computed(contributionSignals, () => {
-    const viewModel: HtmlViewModel = {
-      ...shellViewModel,
+    const slotNodes: Record<HtmlSlotName, HtmlDslNode[]> = {
       hud: [],
       leftPanel: [],
       rightPanel: [],
       bottomPanel: [],
     }
+    const viewModel: HtmlViewModel = { ...shellViewModel }
 
     for (const contribution of contributionSignals.flatMap((signal) =>
       signal.get(),
     )) {
       Object.assign(viewModel, contribution.viewModel)
-
-      const slotElements = viewModel[contribution.slot]
-
-      if (!Array.isArray(slotElements)) {
-        throw new Error(`HTML slot "${contribution.slot}" must be a list`)
-      }
-
-      slotElements.push(
-        ...resolveSlotElements(contribution.nodes, contribution.viewModel),
-      )
+      slotNodes[contribution.slot].push(...contribution.nodes)
     }
 
-    return viewModel
-  })
-}
-
-function resolveSlotElements(
-  nodes: HtmlDslNode[],
-  viewModel: HtmlViewModel,
-): HtmlElementViewModel[] {
-  return nodes.flatMap((node) => {
-    const value = viewModel[node.key]
-
-    if (value === undefined) {
-      throw new Error(`HTML contribution node "${node.key}" is missing`)
+    return {
+      layout: [
+        element('appShellHtml', [
+          element(slotKeys.hud, slotNodes.hud),
+          element(slotKeys.leftPanel, slotNodes.leftPanel),
+          element(slotKeys.rightPanel, slotNodes.rightPanel),
+          element(slotKeys.bottomPanel, slotNodes.bottomPanel),
+        ]),
+      ],
+      viewModel,
     }
-
-    if (node.type === 'list') {
-      if (!Array.isArray(value)) {
-        throw new Error(`HTML contribution list "${node.key}" must be a list`)
-      }
-
-      return value
-    }
-
-    if (Array.isArray(value)) {
-      throw new Error(`HTML contribution element "${node.key}" must be an element`)
-    }
-
-    return [value]
   })
 }
