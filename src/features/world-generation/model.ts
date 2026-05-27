@@ -38,15 +38,16 @@ export function createWorldGenerationModel(
 ): ReadonlySignal<WorldGenerationModel> {
   return computed([store.version], () => {
     const chunks = store.getChunks()
+    const bounds: WorldBounds = {
+      widthTiles: worldConfig.widthTiles,
+      heightTiles: worldConfig.heightTiles,
+    }
 
     return {
       tileSize,
       chunkSize,
       generationMarginChunks,
-      bounds: {
-        widthTiles: worldConfig.widthTiles,
-        heightTiles: worldConfig.heightTiles,
-      },
+      bounds,
       renderConfig: {
         terrainColors,
       },

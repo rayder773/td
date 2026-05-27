@@ -10,14 +10,12 @@
   - encapsulating world bootstrap inside the world feature;
   - world-size normalization and camera bounds clamping.
 - Wrote the current design spec in `docs/superpowers/specs/2026-05-27-feature-architecture-and-world-bounds-design.md`.
+- Moved world bootstrap and world-size normalization into `world-generation`, with coverage for bounds normalization and bootstrap chunk storage.
 
 ## Next
 
-- Review and approve the design spec.
-- Write an implementation plan from the approved spec.
 - Refactor `EventOrchestrator` to support object-style registration.
-- Refactor `camera`, `world-generation`, and `build-placement` to the normalized feature pattern.
-- Fix world minimum sizing with viewport gap.
+- Refactor `camera` and `build-placement` to the normalized feature pattern.
 - Fix camera clamping to map bounds.
 - Update `AGENT.md` with feature file-role rules and TODO maintenance rule.
 

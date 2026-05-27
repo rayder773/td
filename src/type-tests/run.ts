@@ -24,6 +24,8 @@ import type { BuildingsModel } from '../features/buildings'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
 import { runEventOrchestratorSpecs } from '../core/events/event-orchestrator.spec'
 import { runCameraBoundsSpecs } from '../features/camera/camera-bounds.spec'
+import { runWorldBootstrapSpecs } from '../features/world-generation/bootstrap.spec'
+import { runWorldSizeSpecs } from '../features/world-generation/world-size.spec'
 
 type TestCase = {
   name: string
@@ -252,6 +254,14 @@ const tests: TestCase[] = [
   {
     name: 'camera bounds',
     run: runCameraBoundsSpecs,
+  },
+  {
+    name: 'world size',
+    run: runWorldSizeSpecs,
+  },
+  {
+    name: 'world bootstrap',
+    run: runWorldBootstrapSpecs,
   },
   {
     name: 'createBuildPlacementHtmlSlots exposes building buttons',
