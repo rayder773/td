@@ -57,9 +57,7 @@ export class CanvasSurface {
 
     this.context.clearRect(0, 0, viewModel.width, viewModel.height)
 
-    const layers = [...viewModel.layers].sort((left, right) => {
-      return left.zIndex - right.zIndex
-    })
+    const layers = sortCanvasLayers(viewModel.layers)
 
     for (const layer of layers) {
       for (const rectangle of layer.rectangles) {
@@ -73,6 +71,14 @@ export class CanvasSurface {
       }
     }
   }
+}
+
+export function sortCanvasLayers(
+  layers: CanvasLayerViewModel[],
+): CanvasLayerViewModel[] {
+  return [...layers].sort((left, right) => {
+    return left.zIndex - right.zIndex
+  })
 }
 
 export function createCanvasViewModel(

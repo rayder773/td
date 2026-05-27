@@ -122,7 +122,11 @@ function updateElement(
   eventRegistry: HtmlEventRegistry,
 ): void {
   element.dataset.htmlElementKey = viewModel.key
-  element.textContent = viewModel.text ?? ''
+
+  if (viewModel.text !== undefined) {
+    element.textContent = viewModel.text
+  }
+
   element.className = viewModel.className ?? ''
 
   for (const attribute of [...element.attributes]) {
