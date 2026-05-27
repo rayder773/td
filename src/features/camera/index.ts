@@ -15,7 +15,7 @@ export type CameraFeature = {
   stop: () => void
 }
 
-export function createCameraFeature(dependencies?: {
+export function createCameraFeature(dependencies: {
   getWorldSize: () => { width: number; height: number }
 }): CameraFeature {
   const events = new EventOrchestrator<CameraEventPayloads>()
@@ -24,12 +24,7 @@ export function createCameraFeature(dependencies?: {
   const browserAdapter = new CameraBrowserAdapter(events)
   const unregister = registerCameraEventActions(events, {
     state,
-    getWorldSize:
-      dependencies?.getWorldSize ??
-      (() => ({
-        width: Number.POSITIVE_INFINITY,
-        height: Number.POSITIVE_INFINITY,
-      })),
+    getWorldSize: dependencies.getWorldSize,
   })
 
   return {

@@ -26,7 +26,6 @@ import './styles.css'
 export function createAppShellModule(root: HTMLElement): void {
   const shell = document.createElement('div')
   shell.className = 'app-shell'
-  const camera = createCameraFeature()
   const world = new World(createGameComponentStores())
   const generatedWorldStore = new GeneratedWorldStore()
   const worldGenerator = new WorldGenerator()
@@ -34,6 +33,16 @@ export function createAppShellModule(root: HTMLElement): void {
     generatedWorldStore,
     defaultWorldConfig,
   )
+  const camera = createCameraFeature({
+    getWorldSize: () => {
+      const currentWorld = worldModel.get()
+
+      return {
+        width: currentWorld.bounds.widthTiles * currentWorld.tileSize,
+        height: currentWorld.bounds.heightTiles * currentWorld.tileSize,
+      }
+    },
+  })
   const buildingsModel = createBuildingsModel(world)
   const terrainLayer = createTerrainCanvasLayer(worldModel, camera.model)
   const buildingsLayer = createBuildingsCanvasLayer(
