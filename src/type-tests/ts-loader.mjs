@@ -1,4 +1,11 @@
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier.endsWith('.css')) {
+    return {
+      shortCircuit: true,
+      url: new URL(specifier, context.parentURL).href,
+    }
+  }
+
   try {
     return await nextResolve(specifier, context)
   } catch (error) {
@@ -23,4 +30,16 @@ export async function resolve(specifier, context, nextResolve) {
       return nextResolve(`${specifier}/index.ts`, context)
     }
   }
+}
+
+export async function load(url, context, nextLoad) {
+  if (url.endsWith('.css')) {
+    return {
+      format: 'module',
+      shortCircuit: true,
+      source: '',
+    }
+  }
+
+  return nextLoad(url, context)
 }

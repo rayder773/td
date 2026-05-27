@@ -103,5 +103,6 @@ export function createBuildPlacementFeature(
 
 export { createBuildPlacementCanvasLayer } from './canvas-view-model'
 export { createBuildPlacementHtmlSlots } from './html-view-model'
+export { BuildPlacementBrowserAdapter } from './browser-adapter'
 export type { BuildPlacementEventPayloads } from './events'
 export type { BuildPlacementStateSnapshot } from './state'

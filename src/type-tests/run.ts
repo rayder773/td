@@ -17,6 +17,7 @@ import {
   createBuildPlacementHtmlSlots,
 } from '../features/build-placement'
 import type { BuildPlacementStateSnapshot } from '../features/build-placement'
+import { createAppShellModule } from '../app-shell-module'
 import { runFootprintSpecs } from '../features/build-placement/footprint.spec'
 import { runPlacementValidationSpecs } from '../features/build-placement/validation.spec'
 import type { BuildingsModel } from '../features/buildings'
@@ -87,11 +88,13 @@ class TestElement {
     }
   }
 
-  append(child: TestElement): void {
-    child.remove()
-    child.parentElement = this
-    this.children.push(child)
-    this.childNodes.push(child)
+  append(...children: TestElement[]): void {
+    for (const child of children) {
+      child.remove()
+      child.parentElement = this
+      this.children.push(child)
+      this.childNodes.push(child)
+    }
   }
 
   remove(): void {
@@ -173,6 +176,10 @@ class TestElement {
     this.context ??= new TestCanvasContext()
     return this.context
   }
+
+  addEventListener(): void {}
+
+  removeEventListener(): void {}
 
   private findByHtmlElementKey(key: string): TestElement | null {
     for (const child of this.children) {
@@ -298,6 +305,24 @@ const tests: TestCase[] = [
       assertEqual(layer.zIndex, 30, 'preview layer zIndex')
       assertEqual(layer.rectangles.length, 1, 'preview rectangle count')
       assertEqual(layer.rectangles[0].color, '#8f9aa888', 'valid preview color')
+    },
+  },
+  {
+    name: 'createAppShellModule wires build placement buttons',
+    run: () => {
+      installDom()
+
+      const root = new TestElement('root')
+
+      createAppShellModule(root as unknown as HTMLElement)
+
+      const shell = root.children[0]
+      const towerButton = shell.querySelector(
+        '[data-html-element-key="build-placement:building:tower"]',
+      )
+
+      assertEqual(shell.className, 'app-shell', 'shell class')
+      assertEqual(towerButton?.textContent, 'Башня', 'tower button text')
     },
   },
   {
@@ -598,8 +623,18 @@ function installDom(): { context: TestCanvasContext } {
       return element
     },
   } as unknown as Document
-  globalThis.window = { devicePixelRatio: 2 } as unknown as Window &
-    typeof globalThis
+  globalThis.window = {
+    devicePixelRatio: 2,
+    innerWidth: 320,
+    innerHeight: 200,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    requestAnimationFrame: (callback: FrameRequestCallback) => {
+      callback(0)
+      return 1
+    },
+    cancelAnimationFrame: () => {},
+  } as unknown as Window & typeof globalThis
 
   return { context }
 }
