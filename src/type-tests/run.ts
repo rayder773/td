@@ -23,18 +23,35 @@ type Attribute = {
   value: string
 }
 
+type TestNode = TestElement | TestTextNode
+
+class TestTextNode {
+  readonly nodeType = 3
+  parentElement: TestElement | null = null
+  readonly textContent: string
+
+  constructor(textContent: string) {
+    this.textContent = textContent
+  }
+
+  remove(): void {
+    this.parentElement?.removeChildNode(this)
+  }
+}
+
 class TestElement {
+  readonly nodeType = 1
   readonly dataset: Record<string, string> = {}
   readonly style: Record<string, string> = {}
   readonly attributes: Attribute[] = []
   readonly children: TestElement[] = []
+  readonly childNodes: TestNode[] = []
   parentElement: TestElement | null = null
   className = ''
   width = 300
   height = 150
   fillStyle = ''
   readonly tagName: string
-  private text = ''
   private readonly attributeValues = new Map<string, string>()
   private context: TestCanvasContext | null = null
 
@@ -43,23 +60,29 @@ class TestElement {
   }
 
   get textContent(): string {
-    return this.text
+    return this.childNodes.map((node) => node.textContent).join('')
   }
 
   set textContent(value: string) {
-    this.text = value
-
     for (const child of this.children) {
       child.parentElement = null
     }
 
     this.children.length = 0
+    this.childNodes.length = 0
+
+    if (value !== '') {
+      const textNode = new TestTextNode(value)
+      textNode.parentElement = this
+      this.childNodes.push(textNode)
+    }
   }
 
   append(child: TestElement): void {
     child.remove()
     child.parentElement = this
     this.children.push(child)
+    this.childNodes.push(child)
   }
 
   remove(): void {
@@ -67,14 +90,29 @@ class TestElement {
       return
     }
 
-    const siblings = this.parentElement.children
-    const index = siblings.indexOf(this)
+    this.parentElement.removeChildNode(this)
+    this.parentElement = null
+  }
 
-    if (index !== -1) {
-      siblings.splice(index, 1)
+  removeChildNode(child: TestNode): void {
+    const childNodeIndex = this.childNodes.indexOf(child)
+
+    if (childNodeIndex !== -1) {
+      this.childNodes.splice(childNodeIndex, 1)
     }
 
-    this.parentElement = null
+    if (child instanceof TestTextNode) {
+      child.parentElement = null
+      return
+    }
+
+    const index = this.children.indexOf(child)
+
+    if (index !== -1) {
+      this.children.splice(index, 1)
+    }
+
+    child.parentElement = null
   }
 
   getAttribute(name: string): string | null {
@@ -248,6 +286,40 @@ const tests: TestCase[] = [
       reconcile(root as unknown as HTMLElement, layout, viewModel, eventRegistry)
 
       assertEqual(parent.children[0], child, 'stable child element')
+    },
+  },
+  {
+    name: 'reconcile removes stale text when text element becomes container',
+    run: () => {
+      installDom()
+
+      const root = new TestElement('root')
+      const eventRegistry = new HtmlEventRegistry()
+
+      reconcile(
+        root as unknown as HTMLElement,
+        [element('panel')],
+        {
+          panel: { key: 'panel', tag: 'section', text: 'Ready' },
+        },
+        eventRegistry,
+      )
+
+      const panel = root.children[0]
+
+      reconcile(
+        root as unknown as HTMLElement,
+        [element('panel', [element('button')])],
+        {
+          panel: { key: 'panel', tag: 'section' },
+          button: { key: 'button', tag: 'button', text: 'Build' },
+        },
+        eventRegistry,
+      )
+
+      assertEqual(panel.textContent, 'Build', 'panel text content')
+      assertEqual(panel.children.length, 1, 'panel child count')
+      assertEqual(panel.children[0].dataset.htmlElementKey, 'button', 'child key')
     },
   },
   {

@@ -125,6 +125,8 @@ function updateElement(
 
   if (viewModel.text !== undefined) {
     element.textContent = viewModel.text
+  } else {
+    removeDirectTextNodes(element)
   }
 
   element.className = viewModel.className ?? ''
@@ -154,4 +156,12 @@ function updateElement(
   }
 
   eventRegistry.set(viewModel)
+}
+
+function removeDirectTextNodes(element: HTMLElement): void {
+  for (const node of [...element.childNodes]) {
+    if (node.nodeType === 3) {
+      node.remove()
+    }
+  }
 }

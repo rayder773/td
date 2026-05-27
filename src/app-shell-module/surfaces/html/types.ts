@@ -1,26 +1,17 @@
-import type { HtmlDslNode } from '../../../core/html-dsl'
+import type {
+  HtmlDslNode,
+  HtmlElementViewModel as CoreHtmlElementViewModel,
+  HtmlEventDeclaration as CoreHtmlEventDeclaration,
+  HtmlViewModel as CoreHtmlViewModel,
+  HtmlViewModelValue as CoreHtmlViewModelValue,
+} from '../../../core/html-dsl'
 
 export type HtmlSlotName = 'hud' | 'leftPanel' | 'rightPanel' | 'bottomPanel'
 
-export type HtmlEventDeclaration = {
-  type: string
-  payload: unknown
-}
-
-export type HtmlElementViewModel = {
-  key: string
-  tag: keyof HTMLElementTagNameMap
-  text?: string
-  className?: string
-  attributes?: Record<string, string>
-  events?: Partial<Record<'click', HtmlEventDeclaration>>
-}
-
-export type HtmlViewModelValue =
-  | HtmlElementViewModel
-  | HtmlElementViewModel[]
-
-export type HtmlViewModel = Record<string, HtmlViewModelValue>
+export type HtmlEventDeclaration = CoreHtmlEventDeclaration
+export type HtmlElementViewModel = CoreHtmlElementViewModel
+export type HtmlViewModelValue = CoreHtmlViewModelValue
+export type HtmlViewModel = CoreHtmlViewModel
 
 export type HtmlSurfaceViewModel = {
   layout: HtmlDslNode[]
