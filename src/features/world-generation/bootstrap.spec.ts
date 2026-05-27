@@ -1,6 +1,7 @@
 import { assertEqual } from '../../type-tests/assert'
 import { bootstrapWorld } from './actions/bootstrap-world'
 import type { ChunkRequest } from './chunk-coordinates'
+import { createWorldGenerationFeature } from './index'
 import { GeneratedWorldStore } from './generated-world-store'
 import { WorldGenerator } from './world-generator'
 
@@ -17,34 +18,71 @@ export function runWorldBootstrapSpecs(): void {
   assertEqual(typeof seed, 'string', 'bootstrap returns a seed')
   assertEqual(store.getChunks().length, 1, 'bootstrap stores initial chunk')
 
-  const guardedStore = new GeneratedWorldStore()
-  let generateCalls = 0
-  const guardedGenerator = {
+  const partialStore = new GeneratedWorldStore()
+  const generatedKeys: string[] = []
+  const partialGenerator = {
     generateChunks: (_seed: string, chunks: ChunkRequest[]) => {
-      generateCalls += 1
+      generatedKeys.push(chunks.map((chunk) => chunk.key).join(','))
 
-      return [
-        {
-          chunkX: chunks[0].chunkX,
-          chunkY: chunks[0].chunkY,
-          key: chunks[0].key,
-          tiles: [],
-        },
-      ]
+      return chunks.map((chunk) => ({
+        chunkX: chunk.chunkX,
+        chunkY: chunk.chunkY,
+        key: chunk.key,
+        tiles: [],
+      }))
     },
   } as WorldGenerator
 
-  assertEqual(guardedStore.isEmpty(), true, 'store starts empty')
+  assertEqual(partialStore.isEmpty(), true, 'store starts empty')
 
-  bootstrapWorld(guardedStore, guardedGenerator, {
+  const resolvedSeed = bootstrapWorld(partialStore, partialGenerator, {
     seed: 'fixed-seed',
     chunks: [{ chunkX: 0, chunkY: 0, key: '0:0' }],
   })
-  bootstrapWorld(guardedStore, guardedGenerator, {
-    seed: 'fixed-seed',
-    chunks: [{ chunkX: 0, chunkY: 0, key: '0:0' }],
+  const repeatedSeed = bootstrapWorld(partialStore, partialGenerator, {
+    seed: resolvedSeed,
+    chunks: [
+      { chunkX: 0, chunkY: 0, key: '0:0' },
+      { chunkX: 1, chunkY: 0, key: '1:0' },
+    ],
   })
 
-  assertEqual(generateCalls, 1, 'bootstrap skips generation when store already has chunks')
-  assertEqual(guardedStore.getChunks().length, 1, 'bootstrap remains idempotent once seeded')
+  assertEqual(repeatedSeed, resolvedSeed, 'bootstrap returns the provided resolved seed')
+  assertEqual(
+    generatedKeys.join('|'),
+    '0:0|1:0',
+    'bootstrap generates only requested chunks that are still missing',
+  )
+  assertEqual(partialStore.getChunks().length, 2, 'bootstrap adds missing requested chunks')
+
+  const featureSeeds: string[] = []
+  let featureGenerateCalls = 0
+  const featureGenerator = {
+    generateChunks: (featureSeed: string, chunks: ChunkRequest[]) => {
+      featureSeeds.push(featureSeed)
+      featureGenerateCalls += 1
+
+      return chunks.map((chunk) => ({
+        chunkX: chunk.chunkX,
+        chunkY: chunk.chunkY,
+        key: chunk.key,
+        tiles: [],
+      }))
+    },
+  } as WorldGenerator
+  const feature = createWorldGenerationFeature({
+    worldConfig: { widthTiles: 8, heightTiles: 8 },
+    viewport: { width: 200, height: 120 },
+    gap: 64,
+    seed: '',
+    generator: featureGenerator,
+  })
+
+  const firstFeatureSeed = feature.start()
+  const secondFeatureSeed = feature.start()
+
+  assertEqual(typeof firstFeatureSeed, 'string', 'feature start resolves a seed')
+  assertEqual(secondFeatureSeed, firstFeatureSeed, 'feature start reuses the resolved seed')
+  assertEqual(featureGenerateCalls, 1, 'feature start does not regenerate the initial chunk')
+  assertEqual(featureSeeds.join('|'), firstFeatureSeed, 'feature generator uses the remembered resolved seed')
 }

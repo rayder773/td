@@ -1,5 +1,6 @@
 import { Signal, type ReadonlySignal } from '../../core/signal'
 import type { GeneratedWorldChunk } from '../../Definitions'
+import type { ChunkRequest } from './chunk-coordinates'
 
 export type GeneratedWorldSnapshot = {
   version: number
@@ -13,6 +14,12 @@ export class GeneratedWorldStore {
 
   isEmpty(): boolean {
     return this.chunks.size === 0
+  }
+
+  getMissingChunkRequests(chunks: ChunkRequest[]): ChunkRequest[] {
+    return chunks.filter((chunk) => {
+      return !this.chunks.has(chunk.key)
+    })
   }
 
   hasChunk(key: string): boolean {

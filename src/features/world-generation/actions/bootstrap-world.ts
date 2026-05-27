@@ -11,12 +11,13 @@ export function bootstrapWorld(
   },
 ): string {
   const seed = resolveSeed(payload.seed)
+  const missingChunks = store.getMissingChunkRequests(payload.chunks)
 
-  if (!store.isEmpty()) {
+  if (missingChunks.length === 0) {
     return seed
   }
 
-  const chunks = generator.generateChunks(seed, payload.chunks)
+  const chunks = generator.generateChunks(seed, missingChunks)
 
   store.addChunks(chunks)
   return seed

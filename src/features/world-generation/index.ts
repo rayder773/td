@@ -17,7 +17,7 @@ export { WorldGenerator } from './world-generator'
 
 export type WorldGenerationFeature = {
   model: ReadonlySignal<WorldGenerationModel>
-  start: () => void
+  start: () => string
 }
 
 export function createWorldGenerationFeature(payload: {
@@ -25,9 +25,11 @@ export function createWorldGenerationFeature(payload: {
   viewport: { width: number; height: number }
   gap: number
   seed?: string
+  generator?: WorldGenerator
 }): WorldGenerationFeature {
   const store = new GeneratedWorldStore()
-  const generator = new WorldGenerator()
+  const generator = payload.generator ?? new WorldGenerator()
+  let resolvedSeed: string | undefined
   const bounds = normalizeWorldBounds({
     requestedWidthTiles: payload.worldConfig.widthTiles,
     requestedHeightTiles: payload.worldConfig.heightTiles,
@@ -45,10 +47,12 @@ export function createWorldGenerationFeature(payload: {
   return {
     model,
     start: () => {
-      bootstrapWorld(store, generator, {
-        seed: payload.seed,
+      resolvedSeed = bootstrapWorld(store, generator, {
+        seed: resolvedSeed ?? payload.seed,
         chunks: [{ chunkX: 0, chunkY: 0, key: '0:0' }],
       })
+
+      return resolvedSeed
     },
   }
 }
