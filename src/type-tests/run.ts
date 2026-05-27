@@ -1,94 +1,323 @@
-import type {} from '../core/events/connect-events.type-test.ts'
-// @ts-expect-error The lightweight Node runner uses a built-in module without
-// project-wide Node type declarations.
-import { readFileSync } from 'node:fs'
+import type {} from '../core/events/connect-events.type-test'
+import { Signal } from '../core/signal'
+import { element, HtmlEventRegistry, reconcile } from '../core/html-dsl'
+import {
+  CanvasSurface,
+  createCanvasViewModel,
+  sortCanvasLayers,
+} from '../app-shell-module/surfaces/canvas/canvas-surface'
+import { createHtmlViewModel } from '../app-shell-module/surfaces/html/html-surface'
+import { createTerrainCanvasLayer } from '../features/world-generation'
+import type { CanvasLayerViewModel } from '../app-shell-module/surfaces/canvas/types'
+import type { HtmlSlotContribution } from '../app-shell-module/surfaces/html/types'
+import type { CameraModel } from '../features/camera'
+import type { WorldGenerationModel } from '../features/world-generation'
 
 type TestCase = {
   name: string
   run: () => void
 }
 
+type Attribute = {
+  name: string
+  value: string
+}
+
+class TestElement {
+  readonly dataset: Record<string, string> = {}
+  readonly style: Record<string, string> = {}
+  readonly attributes: Attribute[] = []
+  readonly children: TestElement[] = []
+  parentElement: TestElement | null = null
+  className = ''
+  width = 300
+  height = 150
+  fillStyle = ''
+  readonly tagName: string
+  private text = ''
+  private readonly attributeValues = new Map<string, string>()
+  private context: TestCanvasContext | null = null
+
+  constructor(tagName: string) {
+    this.tagName = tagName
+  }
+
+  get textContent(): string {
+    return this.text
+  }
+
+  set textContent(value: string) {
+    this.text = value
+
+    for (const child of this.children) {
+      child.parentElement = null
+    }
+
+    this.children.length = 0
+  }
+
+  append(child: TestElement): void {
+    child.remove()
+    child.parentElement = this
+    this.children.push(child)
+  }
+
+  remove(): void {
+    if (this.parentElement === null) {
+      return
+    }
+
+    const siblings = this.parentElement.children
+    const index = siblings.indexOf(this)
+
+    if (index !== -1) {
+      siblings.splice(index, 1)
+    }
+
+    this.parentElement = null
+  }
+
+  getAttribute(name: string): string | null {
+    if (name === 'data-html-element-key') {
+      return this.dataset.htmlElementKey ?? null
+    }
+
+    return this.attributeValues.get(name) ?? null
+  }
+
+  setAttribute(name: string, value: string): void {
+    if (name === 'aria-label') {
+      this.attributeValues.set(name, value)
+      this.syncAttribute(name, value)
+      return
+    }
+
+    this.attributeValues.set(name, value)
+    this.syncAttribute(name, value)
+  }
+
+  removeAttribute(name: string): void {
+    this.attributeValues.delete(name)
+
+    const index = this.attributes.findIndex((attribute) => {
+      return attribute.name === name
+    })
+
+    if (index !== -1) {
+      this.attributes.splice(index, 1)
+    }
+  }
+
+  querySelector(selector: string): TestElement | null {
+    const match = selector.match(/^\[data-html-element-key="(.+)"\]$/)
+
+    if (match === null) {
+      throw new Error(`unsupported selector ${selector}`)
+    }
+
+    return this.findByHtmlElementKey(match[1])
+  }
+
+  getContext(type: '2d'): TestCanvasContext | null {
+    if (type !== '2d') {
+      return null
+    }
+
+    this.context ??= new TestCanvasContext()
+    return this.context
+  }
+
+  private findByHtmlElementKey(key: string): TestElement | null {
+    for (const child of this.children) {
+      if (child.dataset.htmlElementKey === key) {
+        return child
+      }
+
+      const descendant = child.findByHtmlElementKey(key)
+
+      if (descendant !== null) {
+        return descendant
+      }
+    }
+
+    return null
+  }
+
+  private syncAttribute(name: string, value: string): void {
+    const existing = this.attributes.find((attribute) => {
+      return attribute.name === name
+    })
+
+    if (existing !== undefined) {
+      existing.value = value
+      return
+    }
+
+    this.attributes.push({ name, value })
+  }
+}
+
+class TestCanvasContext {
+  fillStyle = ''
+  readonly fills: string[] = []
+  clearCount = 0
+  transformCount = 0
+
+  setTransform(): void {
+    this.transformCount += 1
+  }
+
+  clearRect(): void {
+    this.clearCount += 1
+  }
+
+  fillRect(): void {
+    this.fills.push(this.fillStyle)
+  }
+}
+
 const tests: TestCase[] = [
   {
-    name: 'nested slot contributions preserve DSL children in surface layout',
+    name: 'sortCanvasLayers sorts by zIndex without mutating input',
     run: () => {
-      const source = readSource(
-        'src/app-shell-module/surfaces/html/html-surface.ts',
-      )
+      const layers: CanvasLayerViewModel[] = [
+        { id: 'front', zIndex: 10, rectangles: [] },
+        { id: 'back', zIndex: -1, rectangles: [] },
+        { id: 'middle', zIndex: 3, rectangles: [] },
+      ]
 
-      assertIncludes(
-        source,
-        'element(slotKeys.leftPanel, slotNodes.leftPanel)',
-        'left panel slot uses contributed DSL nodes as children',
+      const sorted = sortCanvasLayers(layers)
+
+      assertEqual(
+        sorted.map((layer) => layer.id).join(','),
+        'back,middle,front',
+        'sorted ids',
       )
-      assertExcludes(
-        source,
-        "list('leftPanel')",
-        'left panel slot must not flatten contributed roots into a list',
-      )
-      assertIncludes(
-        source,
-        'Object.assign(viewModel, contribution.viewModel)',
-        'contributed view models are merged',
+      assertEqual(
+        layers.map((layer) => layer.id).join(','),
+        'front,back,middle',
+        'input ids',
       )
     },
   },
   {
-    name: 'canvas surface sorts layers by zIndex before rendering',
+    name: 'createHtmlViewModel preserves nested slot contribution children',
     run: () => {
-      const source = readSource(
-        'src/app-shell-module/surfaces/canvas/canvas-surface.ts',
-      )
+      const contributions = new Signal<HtmlSlotContribution[]>([
+        {
+          slot: 'leftPanel',
+          nodes: [element('panel', [element('button')])],
+          viewModel: {
+            panel: { key: 'panel', tag: 'section' },
+            button: { key: 'button', tag: 'button', text: 'Build' },
+          },
+        },
+      ])
 
-      assertIncludes(
-        source,
-        'sortCanvasLayers(viewModel.layers)',
-        'render path uses shared layer sorting',
-      )
-      assertIncludes(
-        source,
-        'left.zIndex - right.zIndex',
-        'layer sorting is ascending by zIndex',
+      const surfaceModel = createHtmlViewModel([contributions]).get()
+      const shell = assertElementNode(surfaceModel.layout[0], 'appShellHtml')
+      const leftPanel = assertElementNode(shell.children[1], 'leftPanelSlot')
+      const panel = assertElementNode(leftPanel.children[0], 'panel')
+
+      assertElementNode(panel.children[0], 'button')
+      assertEqual(
+        surfaceModel.viewModel.button,
+        contributions.get()[0].viewModel.button,
+        'button view model',
       )
     },
   },
   {
-    name: 'canvas surface does not resize unchanged backing stores',
+    name: 'reconcile preserves children when parent text is undefined',
     run: () => {
-      const source = readSource(
-        'src/app-shell-module/surfaces/canvas/canvas-surface.ts',
-      )
+      installDom()
 
-      assertIncludes(source, 'private displayWidth', 'display width is cached')
-      assertIncludes(source, 'private backingWidth', 'backing width is cached')
-      assertIncludes(source, 'private pixelRatio', 'pixel ratio is cached')
-      assertIncludes(
-        source,
-        'viewModel.width === 0 || viewModel.height === 0',
-        'zero-size guard is present',
-      )
+      const root = new TestElement('root')
+      const layout = [element('parent', [element('child')])]
+      const viewModel = {
+        parent: { key: 'parent', tag: 'div' },
+        child: { key: 'child', tag: 'button', text: 'Build' },
+      } as const
+      const eventRegistry = new HtmlEventRegistry()
+
+      reconcile(root as unknown as HTMLElement, layout, viewModel, eventRegistry)
+
+      const parent = root.children[0]
+      const child = parent.children[0]
+
+      reconcile(root as unknown as HTMLElement, layout, viewModel, eventRegistry)
+
+      assertEqual(parent.children[0], child, 'stable child element')
     },
   },
   {
-    name: 'terrain canvas layer culls chunks before tiles',
+    name: 'createTerrainCanvasLayer excludes off-viewport chunks and tiles',
     run: () => {
-      const source = readSource('src/features/world-generation/view-model.ts')
+      const world = new Signal(createWorldModel())
+      const camera = new Signal<CameraModel>({
+        x: 10,
+        y: 10,
+        viewportWidth: 10,
+        viewportHeight: 10,
+        screenPointToWorldPoint: (point) => point,
+      })
 
-      assertIncludes(
-        source,
-        'const chunkWorldSize = world.tileSize * world.chunkSize',
-        'chunk world size is computed',
-      )
-      assertIncludes(
-        source,
-        'chunkRight <= viewportLeft',
-        'off-viewport chunks are skipped horizontally',
-      )
-      assertIncludes(
-        source,
-        'return chunk.tiles.flatMap',
-        'tile-level culling is still present after chunk culling',
-      )
+      const layer = createTerrainCanvasLayer(world, camera).get()[0]
+
+      assertEqual(layer.rectangles.length, 1, 'visible rectangle count')
+      assertEqual(layer.rectangles[0].x, 0, 'visible rectangle x')
+      assertEqual(layer.rectangles[0].color, '#00f', 'visible terrain color')
+    },
+  },
+  {
+    name: 'createCanvasViewModel flattens layer signals',
+    run: () => {
+      const camera = new Signal<CameraModel>({
+        x: 0,
+        y: 0,
+        viewportWidth: 320,
+        viewportHeight: 200,
+        screenPointToWorldPoint: (point) => point,
+      })
+      const lower = new Signal<CanvasLayerViewModel[]>([
+        { id: 'lower', zIndex: 0, rectangles: [] },
+      ])
+      const upper = new Signal<CanvasLayerViewModel[]>([
+        { id: 'upper', zIndex: 1, rectangles: [] },
+      ])
+
+      const viewModel = createCanvasViewModel(camera, [lower, upper]).get()
+
+      assertEqual(viewModel.width, 320, 'canvas width')
+      assertEqual(viewModel.height, 200, 'canvas height')
+      assertEqual(viewModel.layers.length, 2, 'layer count')
+      assertEqual(viewModel.layers[1].id, 'upper', 'flattened layer')
+    },
+  },
+  {
+    name: 'CanvasSurface applies zero-size canvas dimensions without drawing',
+    run: () => {
+      const { context } = installDom()
+      const viewModel = new Signal({
+        width: 0,
+        height: 0,
+        layers: [
+          {
+            id: 'terrain',
+            zIndex: 0,
+            rectangles: [{ x: 0, y: 0, width: 1, height: 1, color: '#000' }],
+          },
+        ],
+      })
+
+      const surface = new CanvasSurface(viewModel)
+
+      assertEqual(surface.element.width, 0, 'canvas backing width')
+      assertEqual(surface.element.height, 0, 'canvas backing height')
+      assertEqual(surface.element.style.width, '0px', 'canvas style width')
+      assertEqual(surface.element.style.height, '0px', 'canvas style height')
+      assertEqual(context.clearCount, 0, 'clear count')
+      assertEqual(context.fills.length, 0, 'fill count')
     },
   },
 ]
@@ -98,18 +327,112 @@ for (const test of tests) {
   console.log(`PASS ${test.name}`)
 }
 
-function readSource(path: string): string {
-  return readFileSync(path, 'utf8')
+function installDom(): { context: TestCanvasContext } {
+  const context = new TestCanvasContext()
+
+  globalThis.document = {
+    createElement: (tagName: string) => {
+      const element = new TestElement(tagName)
+
+      if (tagName === 'canvas') {
+        element.getContext('2d')?.setTransform()
+        element.getContext = () => context
+      }
+
+      return element
+    },
+  } as unknown as Document
+  globalThis.window = { devicePixelRatio: 2 } as unknown as Window &
+    typeof globalThis
+
+  return { context }
 }
 
-function assertIncludes(source: string, expected: string, label: string): void {
-  if (!source.includes(expected)) {
-    throw new Error(`${label}: missing ${expected}`)
+function createWorldModel(): WorldGenerationModel {
+  return {
+    tileSize: 10,
+    chunkSize: 2,
+    generationMarginChunks: 0,
+    bounds: { widthTiles: 10, heightTiles: 10 },
+    renderConfig: {
+      terrainColors: {
+        water: '#00f',
+        river: '#00f',
+        bridge: '#964',
+        sand: '#dd0',
+        path: '#963',
+        grass: '#0a0',
+        forest: '#070',
+        mountain: '#777',
+        snow: '#fff',
+      },
+    },
+    terrainConfig: {
+      terrainRules: [],
+      generationConfig: {
+        height: { scale: 1, octaves: 1 },
+        heightDetail: { scale: 1, octaves: 1, weight: 0 },
+        moisture: { scale: 1, octaves: 1 },
+        river: {
+          scale: 1,
+          octaves: 1,
+          width: 0,
+          bridgeWidth: 0,
+          minHeight: 0,
+          maxHeight: 1,
+        },
+        path: {
+          scale: 1,
+          octaves: 1,
+          width: 0,
+          bridgeWidth: 0,
+          maxHeight: 1,
+          maxMoisture: 1,
+          offsetX: 0,
+          offsetY: 0,
+        },
+        waterMaxHeight: 0,
+        sandMaxHeight: 0,
+        forestMinHeight: 0,
+        forestMinMoisture: 0,
+        mountainMinHeight: 0,
+        snowMinHeight: 0,
+      },
+    },
+    chunks: [
+      {
+        chunkX: 0,
+        chunkY: 0,
+        key: '0:0',
+        tiles: [
+          { x: 0, y: 0, terrain: 'grass', noiseValue: 0 },
+          { x: 1, y: 1, terrain: 'water', noiseValue: 0 },
+        ],
+      },
+      {
+        chunkX: 5,
+        chunkY: 5,
+        key: '5:5',
+        tiles: [{ x: 10, y: 10, terrain: 'snow', noiseValue: 0 }],
+      },
+    ],
+    getTerrainAtTile: () => null,
   }
 }
 
-function assertExcludes(source: string, unexpected: string, label: string): void {
-  if (source.includes(unexpected)) {
-    throw new Error(`${label}: found ${unexpected}`)
+function assertEqual<T>(actual: T, expected: T, label: string): void {
+  if (!Object.is(actual, expected)) {
+    throw new Error(`${label}: expected ${String(expected)}, got ${String(actual)}`)
   }
+}
+
+function assertElementNode(
+  node: ReturnType<typeof element> | undefined,
+  key: string,
+): Extract<ReturnType<typeof element>, { type: 'element' }> {
+  if (node?.type !== 'element' || node.key !== key) {
+    throw new Error(`expected element node "${key}"`)
+  }
+
+  return node
 }

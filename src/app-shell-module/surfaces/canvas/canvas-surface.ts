@@ -28,10 +28,6 @@ export class CanvasSurface {
   }
 
   private render(viewModel: CanvasViewModel): void {
-    if (viewModel.width === 0 || viewModel.height === 0) {
-      return
-    }
-
     const pixelRatio = window.devicePixelRatio || 1
     const backingWidth = Math.round(viewModel.width * pixelRatio)
     const backingHeight = Math.round(viewModel.height * pixelRatio)
@@ -53,6 +49,10 @@ export class CanvasSurface {
       this.backingWidth = backingWidth
       this.backingHeight = backingHeight
       this.pixelRatio = pixelRatio
+    }
+
+    if (viewModel.width === 0 || viewModel.height === 0) {
+      return
     }
 
     this.context.clearRect(0, 0, viewModel.width, viewModel.height)
