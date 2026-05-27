@@ -124,6 +124,7 @@ function updateElement(
   element.dataset.htmlElementKey = viewModel.key
 
   if (viewModel.text !== undefined) {
+    deleteChildEvents(element, eventRegistry)
     element.textContent = viewModel.text
   } else {
     removeDirectTextNodes(element)
@@ -156,6 +157,15 @@ function updateElement(
   }
 
   eventRegistry.set(viewModel)
+}
+
+function deleteChildEvents(
+  element: HTMLElement,
+  eventRegistry: HtmlEventRegistry,
+): void {
+  for (const child of [...element.children]) {
+    deleteEvents(child, eventRegistry)
+  }
 }
 
 function removeDirectTextNodes(element: HTMLElement): void {

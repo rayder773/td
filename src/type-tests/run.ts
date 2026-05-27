@@ -323,6 +323,48 @@ const tests: TestCase[] = [
     },
   },
   {
+    name: 'reconcile removes descendant registry entries when container becomes text',
+    run: () => {
+      installDom()
+
+      const root = new TestElement('root')
+      const eventRegistry = new HtmlEventRegistry()
+      const childClick = { type: 'child.clicked', payload: { id: 'child' } }
+
+      reconcile(
+        root as unknown as HTMLElement,
+        [element('panel', [element('button')])],
+        {
+          panel: { key: 'panel', tag: 'section' },
+          button: {
+            key: 'button',
+            tag: 'button',
+            text: 'Build',
+            events: { click: childClick },
+          },
+        },
+        eventRegistry,
+      )
+
+      assertEqual(eventRegistry.getEvent('button', 'click'), childClick, 'child event')
+
+      reconcile(
+        root as unknown as HTMLElement,
+        [element('panel')],
+        {
+          panel: { key: 'panel', tag: 'section', text: 'Ready' },
+        },
+        eventRegistry,
+      )
+
+      assertEqual(
+        eventRegistry.getEvent('button', 'click'),
+        undefined,
+        'removed child event',
+      )
+    },
+  },
+  {
     name: 'createTerrainCanvasLayer excludes off-viewport chunks and tiles',
     run: () => {
       const world = new Signal(createWorldModel())
@@ -358,12 +400,28 @@ const tests: TestCase[] = [
         { id: 'upper', zIndex: 1, rectangles: [] },
       ])
 
-      const viewModel = createCanvasViewModel(camera, [lower, upper]).get()
+      const canvasViewModel = createCanvasViewModel(camera, [lower, upper])
+      const viewModel = canvasViewModel.get()
 
       assertEqual(viewModel.width, 320, 'canvas width')
       assertEqual(viewModel.height, 200, 'canvas height')
       assertEqual(viewModel.layers.length, 2, 'layer count')
       assertEqual(viewModel.layers[1].id, 'upper', 'flattened layer')
+
+      camera.set({
+        x: 0,
+        y: 0,
+        viewportWidth: 640,
+        viewportHeight: 480,
+        screenPointToWorldPoint: (point) => point,
+      })
+      upper.set([{ id: 'overlay', zIndex: 2, rectangles: [] }])
+
+      const updatedViewModel = canvasViewModel.get()
+
+      assertEqual(updatedViewModel.width, 640, 'updated canvas width')
+      assertEqual(updatedViewModel.height, 480, 'updated canvas height')
+      assertEqual(updatedViewModel.layers[1].id, 'overlay', 'updated layer')
     },
   },
   {
@@ -390,6 +448,47 @@ const tests: TestCase[] = [
       assertEqual(surface.element.style.height, '0px', 'canvas style height')
       assertEqual(context.clearCount, 0, 'clear count')
       assertEqual(context.fills.length, 0, 'fill count')
+    },
+  },
+  {
+    name: 'CanvasSurface layer-only updates do not resize backing store',
+    run: () => {
+      const { context } = installDom()
+      const viewModel = new Signal({
+        width: 100,
+        height: 50,
+        layers: [
+          {
+            id: 'terrain',
+            zIndex: 0,
+            rectangles: [{ x: 0, y: 0, width: 1, height: 1, color: '#000' }],
+          },
+        ],
+      })
+
+      const surface = new CanvasSurface(viewModel)
+
+      assertEqual(surface.element.width, 200, 'initial backing width')
+      assertEqual(surface.element.height, 100, 'initial backing height')
+      assertEqual(context.transformCount, 1, 'initial transform count')
+
+      viewModel.set({
+        width: 100,
+        height: 50,
+        layers: [
+          {
+            id: 'overlay',
+            zIndex: 1,
+            rectangles: [{ x: 1, y: 1, width: 2, height: 2, color: '#fff' }],
+          },
+        ],
+      })
+
+      assertEqual(surface.element.width, 200, 'unchanged backing width')
+      assertEqual(surface.element.height, 100, 'unchanged backing height')
+      assertEqual(context.transformCount, 1, 'unchanged transform count')
+      assertEqual(context.clearCount, 2, 'clear count after redraw')
+      assertEqual(context.fills.length, 2, 'fill count after redraw')
     },
   },
 ]
