@@ -14,12 +14,27 @@ export function createTerrainCanvasLayer(
     const viewportTop = camera.y
     const viewportRight = camera.x + camera.viewportWidth
     const viewportBottom = camera.y + camera.viewportHeight
+    const chunkWorldSize = world.tileSize * world.chunkSize
 
     return [
       {
         id: 'terrain',
         zIndex: 0,
         rectangles: world.chunks.flatMap((chunk) => {
+          const chunkLeft = chunk.chunkX * chunkWorldSize
+          const chunkTop = chunk.chunkY * chunkWorldSize
+          const chunkRight = chunkLeft + chunkWorldSize
+          const chunkBottom = chunkTop + chunkWorldSize
+
+          if (
+            chunkRight <= viewportLeft ||
+            chunkLeft >= viewportRight ||
+            chunkBottom <= viewportTop ||
+            chunkTop >= viewportBottom
+          ) {
+            return []
+          }
+
           return chunk.tiles.flatMap((tile) => {
             const worldX = tile.x * world.tileSize
             const worldY = tile.y * world.tileSize
