@@ -10,11 +10,20 @@ export function bootstrapWorld(
     chunks: ChunkRequest[]
   },
 ): string {
-  const seed = payload.seed && payload.seed !== '' ? payload.seed : createSeed()
+  const seed = resolveSeed(payload.seed)
+
+  if (!store.isEmpty()) {
+    return seed
+  }
+
   const chunks = generator.generateChunks(seed, payload.chunks)
 
   store.addChunks(chunks)
   return seed
+}
+
+function resolveSeed(seed?: string): string {
+  return seed && seed !== '' ? seed : createSeed()
 }
 
 function createSeed(): string {

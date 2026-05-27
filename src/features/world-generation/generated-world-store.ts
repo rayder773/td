@@ -11,6 +11,10 @@ export class GeneratedWorldStore {
   private readonly versionSignal = new Signal(0)
   readonly version: ReadonlySignal<number> = this.versionSignal
 
+  isEmpty(): boolean {
+    return this.chunks.size === 0
+  }
+
   hasChunk(key: string): boolean {
     return this.chunks.has(key)
   }
