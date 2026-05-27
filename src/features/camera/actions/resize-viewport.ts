@@ -15,5 +15,9 @@ export function resizeViewport(
   const maxX = Math.max(0, payload.worldWidth - snapshot.viewportWidth)
   const maxY = Math.max(0, payload.worldHeight - snapshot.viewportHeight)
 
-  state.setPosition(Math.min(snapshot.x, maxX), Math.min(snapshot.y, maxY))
+  state.setPosition(clamp(snapshot.x, 0, maxX), clamp(snapshot.y, 0, maxY))
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
 }

@@ -22,6 +22,7 @@ export function createCameraFeature(dependencies: {
   const state = new CameraState()
   const model = createCameraModel(state.snapshot)
   const browserAdapter = new CameraBrowserAdapter(events)
+
   registerCameraEventActions(events, {
     state,
     getWorldSize: dependencies.getWorldSize,

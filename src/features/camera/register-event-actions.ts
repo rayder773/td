@@ -11,8 +11,8 @@ export function registerCameraEventActions(
     state: CameraState
     getWorldSize: () => CameraWorldSize
   },
-): () => void {
-  return events.register({
+): void {
+  events.register({
     'camera.panned': ({ deltaX, deltaY }) => {
       const world = dependencies.getWorldSize()
 

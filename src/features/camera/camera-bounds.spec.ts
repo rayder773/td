@@ -79,36 +79,38 @@ export function runCameraBoundsSpecs(): void {
   })
   const windowState = installCameraTestWindow()
 
-  restartedFeature.start()
-  restartedFeature.stop()
-  restartedFeature.start()
+  try {
+    restartedFeature.start()
+    restartedFeature.stop()
+    restartedFeature.start()
 
-  restartedFeature.events.dispatch('camera.viewportResized', {
-    width: 200,
-    height: 100,
-  })
-  restartedFeature.events.dispatch('camera.panned', {
-    deltaX: 50,
-    deltaY: 60,
-  })
+    restartedFeature.events.dispatch('camera.viewportResized', {
+      width: 200,
+      height: 100,
+    })
+    restartedFeature.events.dispatch('camera.panned', {
+      deltaX: 50,
+      deltaY: 60,
+    })
 
-  assertDeepEqual(
-    {
-      x: restartedFeature.model.get().x,
-      y: restartedFeature.model.get().y,
-      viewportWidth: restartedFeature.model.get().viewportWidth,
-      viewportHeight: restartedFeature.model.get().viewportHeight,
-    },
-    {
-      x: 50,
-      y: 60,
-      viewportWidth: 200,
-      viewportHeight: 100,
-    },
-    'camera feature preserves event handling after restart',
-  )
-
-  windowState.restore()
+    assertDeepEqual(
+      {
+        x: restartedFeature.model.get().x,
+        y: restartedFeature.model.get().y,
+        viewportWidth: restartedFeature.model.get().viewportWidth,
+        viewportHeight: restartedFeature.model.get().viewportHeight,
+      },
+      {
+        x: 50,
+        y: 60,
+        viewportWidth: 200,
+        viewportHeight: 100,
+      },
+      'camera feature preserves event handling after restart',
+    )
+  } finally {
+    windowState.restore()
+  }
 }
 
 function installCameraTestWindow(): {
