@@ -68,6 +68,7 @@ class TestElement {
   height = 150
   fillStyle = ''
   readonly tagName: string
+  readonly listenerCounts = new Map<string, number>()
   private readonly attributeValues = new Map<string, string>()
   private context: TestCanvasContext | null = null
 
@@ -183,9 +184,20 @@ class TestElement {
     return this.context
   }
 
-  addEventListener(): void {}
+  addEventListener(type: string): void {
+    this.listenerCounts.set(type, (this.listenerCounts.get(type) ?? 0) + 1)
+  }
 
-  removeEventListener(): void {}
+  removeEventListener(type: string): void {
+    const currentCount = this.listenerCounts.get(type) ?? 0
+
+    if (currentCount <= 1) {
+      this.listenerCounts.delete(type)
+      return
+    }
+
+    this.listenerCounts.set(type, currentCount - 1)
+  }
 
   private findByHtmlElementKey(key: string): TestElement | null {
     for (const child of this.children) {
@@ -338,16 +350,37 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: 'createAppShellModule wires feature capabilities',
+    name: 'createAppShellModule wires feature capabilities and teardown',
     run: () => {
-      installDom()
+      const { windowState } = installDom()
 
       const root = new TestElement('root')
+      const shellModule = createAppShellModule(root as unknown as HTMLElement)
+      const shell = root.children[0]
+      const canvasSurface = shell?.children[0]
+      const htmlSurface = shell?.children[1]
 
-      createAppShellModule(root as unknown as HTMLElement)
-
+      assertEqual(typeof shellModule.destroy, 'function', 'shell exposes destroy')
       assertEqual(root.children.length, 1, 'shell mounts once')
       assertEqual(root.children[0]?.className, 'app-shell', 'shell class applied')
+      assertEqual(canvasSurface?.listenerCounts.get('pointermove') ?? 0, 1, 'canvas pointermove listener')
+      assertEqual(canvasSurface?.listenerCounts.get('click') ?? 0, 1, 'canvas click listener')
+      assertEqual(canvasSurface?.listenerCounts.get('contextmenu') ?? 0, 1, 'canvas contextmenu listener')
+      assertEqual(htmlSurface?.listenerCounts.get('click') ?? 0, 1, 'html click listener')
+      assertEqual(windowState.listenerCounts.get('wheel') ?? 0, 1, 'window wheel listener')
+      assertEqual(windowState.listenerCounts.get('resize') ?? 0, 1, 'window resize listener')
+      assertEqual(windowState.listenerCounts.get('keydown') ?? 0, 1, 'window keydown listener')
+
+      shellModule.destroy()
+
+      assertEqual(root.children.length, 0, 'shell unmounts on destroy')
+      assertEqual(canvasSurface?.listenerCounts.get('pointermove') ?? 0, 0, 'canvas pointermove listener removed')
+      assertEqual(canvasSurface?.listenerCounts.get('click') ?? 0, 0, 'canvas click listener removed')
+      assertEqual(canvasSurface?.listenerCounts.get('contextmenu') ?? 0, 0, 'canvas contextmenu listener removed')
+      assertEqual(htmlSurface?.listenerCounts.get('click') ?? 0, 0, 'html click listener removed')
+      assertEqual(windowState.listenerCounts.get('wheel') ?? 0, 0, 'window wheel listener removed')
+      assertEqual(windowState.listenerCounts.get('resize') ?? 0, 0, 'window resize listener removed')
+      assertEqual(windowState.listenerCounts.get('keydown') ?? 0, 0, 'window keydown listener removed')
     },
   },
   {
@@ -633,8 +666,12 @@ for (const test of tests) {
   console.log(`PASS ${test.name}`)
 }
 
-function installDom(): { context: TestCanvasContext } {
+function installDom(): {
+  context: TestCanvasContext
+  windowState: { listenerCounts: Map<string, number> }
+} {
   const context = new TestCanvasContext()
+  const windowListenerCounts = new Map<string, number>()
 
   globalThis.document = {
     createElement: (tagName: string) => {
@@ -652,8 +689,19 @@ function installDom(): { context: TestCanvasContext } {
     devicePixelRatio: 2,
     innerWidth: 320,
     innerHeight: 200,
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (type: string) => {
+      windowListenerCounts.set(type, (windowListenerCounts.get(type) ?? 0) + 1)
+    },
+    removeEventListener: (type: string) => {
+      const currentCount = windowListenerCounts.get(type) ?? 0
+
+      if (currentCount <= 1) {
+        windowListenerCounts.delete(type)
+        return
+      }
+
+      windowListenerCounts.set(type, currentCount - 1)
+    },
     requestAnimationFrame: (callback: FrameRequestCallback) => {
       callback(0)
       return 1
@@ -661,7 +709,12 @@ function installDom(): { context: TestCanvasContext } {
     cancelAnimationFrame: () => {},
   } as unknown as Window & typeof globalThis
 
-  return { context }
+  return {
+    context,
+    windowState: {
+      listenerCounts: windowListenerCounts,
+    },
+  }
 }
 
 function createWorldModel(): WorldGenerationModel {

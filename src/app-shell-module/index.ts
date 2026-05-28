@@ -17,7 +17,11 @@ import {
 } from '../features/world-generation'
 import './styles.css'
 
-export function createAppShellModule(root: HTMLElement): void {
+export type AppShellModule = {
+  destroy: () => void
+}
+
+export function createAppShellModule(root: HTMLElement): AppShellModule {
   const shell = document.createElement('div')
   shell.className = 'app-shell'
   const world = new World(createGameComponentStores())
@@ -74,4 +78,20 @@ export function createAppShellModule(root: HTMLElement): void {
   worldFeature.start()
   camera.start()
   buildPlacement.start()
+
+  let destroyed = false
+
+  return {
+    destroy: () => {
+      if (destroyed) {
+        return
+      }
+
+      buildPlacement.stop()
+      camera.stop()
+      worldFeature.stop()
+      shell.remove()
+      destroyed = true
+    },
+  }
 }

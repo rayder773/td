@@ -15,12 +15,12 @@
 - Removed direct world bootstrap from `app-shell-module` and switched it to `createWorldGenerationFeature`.
 - Moved `build-placement` browser and html event wiring behind feature-level `mount/start/stop` capabilities.
 - Unified `mount/start/stop` capability shape across `camera`, `world-generation`, and `build-placement`.
+- Added `app-shell-module` teardown so feature `stop` capabilities are used symmetrically and listeners are removed on destroy.
 
 ## Next
 
-- Decide whether `app-shell-module` should expose its own teardown so feature `stop` capabilities are actually used symmetrically.
-- Normalize optional visual capabilities further so shell composition can become more data-driven.
-- Run the full test suite before the next commit.
+- Decide whether to push feature composition further toward data-driven aggregation of visual capabilities.
+- Review whether any remaining feature should expose additional optional capabilities beyond the current normalized set.
 
 ## Rule
 
