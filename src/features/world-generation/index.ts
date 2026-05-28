@@ -1,6 +1,7 @@
 import type { ReadonlySignal } from '../../core/signal'
-import { tileSize, type WorldConfig } from '../../Definitions'
+import { chunkSize, tileSize, type WorldConfig } from '../../Definitions'
 import { bootstrapWorld } from './actions/bootstrap-world'
+import { createChunkRequestsForBounds } from './chunk-coordinates'
 import { normalizeWorldBounds } from './actions/resize-world-bounds'
 import { GeneratedWorldStore } from './generated-world-store'
 import { createWorldGenerationModel, type WorldGenerationModel } from './model'
@@ -45,6 +46,7 @@ export function createWorldGenerationFeature(payload: {
     widthTiles: bounds.widthTiles,
     heightTiles: bounds.heightTiles,
   })
+  const initialChunks = createChunkRequestsForBounds(bounds, chunkSize)
 
   return {
     model,
@@ -52,7 +54,7 @@ export function createWorldGenerationFeature(payload: {
     start: () => {
       resolvedSeed = bootstrapWorld(store, generator, {
         seed: resolvedSeed ?? payload.seed,
-        chunks: [{ chunkX: 0, chunkY: 0, key: '0:0' }],
+        chunks: initialChunks,
       })
 
       return resolvedSeed

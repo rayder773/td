@@ -89,4 +89,33 @@ export function runWorldBootstrapSpecs(): void {
   assertEqual(secondFeatureSeed, firstFeatureSeed, 'feature start reuses the resolved seed')
   assertEqual(featureGenerateCalls, 1, 'feature start does not regenerate the initial chunk')
   assertEqual(featureSeeds.join('|'), firstFeatureSeed, 'feature generator uses the remembered resolved seed')
+
+  const initialChunkKeys: string[] = []
+  const largeViewportGenerator = {
+    generateChunks: (_seed: string, chunks: ChunkRequest[]) => {
+      initialChunkKeys.push(...chunks.map((chunk) => chunk.key))
+
+      return chunks.map((chunk) => ({
+        chunkX: chunk.chunkX,
+        chunkY: chunk.chunkY,
+        key: chunk.key,
+        tiles: [],
+      }))
+    },
+  } as WorldGenerator
+  const largeViewportFeature = createWorldGenerationFeature({
+    worldConfig: { widthTiles: 8, heightTiles: 8 },
+    viewport: { width: 1200, height: 700 },
+    gap: 64,
+    seed: 'fixed-seed',
+    generator: largeViewportGenerator,
+  })
+
+  largeViewportFeature.start()
+
+  assertEqual(
+    initialChunkKeys.join(','),
+    '0:0,1:0,2:0,0:1,1:1,2:1',
+    'feature start bootstraps every chunk needed for the normalized world bounds',
+  )
 }
