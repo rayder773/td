@@ -1,4 +1,4 @@
-import { assertDeepEqual } from '../../type-tests/assert'
+import { assertDeepEqual, assertEqual } from '../../type-tests/assert'
 import { panCamera } from './actions/pan-camera'
 import { resizeViewport } from './actions/resize-viewport'
 import { createCameraFeature } from './index'
@@ -37,6 +37,10 @@ export function runCameraBoundsSpecs(): void {
       height: 700,
     }),
   })
+
+  assertEqual(typeof feature.mount, 'function', 'camera feature exposes mount capability')
+  assertEqual(typeof feature.start, 'function', 'camera feature exposes start capability')
+  assertEqual(typeof feature.stop, 'function', 'camera feature exposes stop capability')
 
   feature.events.dispatch('camera.viewportResized', {
     width: 500,

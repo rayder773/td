@@ -17,7 +17,9 @@ export { WorldGenerator } from './world-generator'
 
 export type WorldGenerationFeature = {
   model: ReadonlySignal<WorldGenerationModel>
+  mount: () => void
   start: () => string
+  stop: () => void
 }
 
 export function createWorldGenerationFeature(payload: {
@@ -46,6 +48,7 @@ export function createWorldGenerationFeature(payload: {
 
   return {
     model,
+    mount: () => {},
     start: () => {
       resolvedSeed = bootstrapWorld(store, generator, {
         seed: resolvedSeed ?? payload.seed,
@@ -54,5 +57,6 @@ export function createWorldGenerationFeature(payload: {
 
       return resolvedSeed
     },
+    stop: () => {},
   }
 }

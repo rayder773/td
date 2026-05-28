@@ -41,6 +41,15 @@ src/
 - Feature data should be signal-based.
 - Pure calculations should be pure functions and covered by focused tests.
 
+## Feature File Roles
+
+- Every feature exports one entry-point from `index.ts`.
+- Feature assembly belongs in `index.ts`; event dispatch logic belongs in `register-event-actions.ts`.
+- `actions/*` contains named domain operations that mutate state or world data.
+- Browser adapters only translate browser input into feature events.
+- Prefer `events.register({...})` object maps over inline per-event wiring in feature assembly.
+- Update `TODO.md` before each commit.
+
 ## World And Components
 
 Use `World` for runtime entity facts that multiple features need:

@@ -11,6 +11,7 @@ export type { CameraModel, CameraWorldSize }
 export type CameraFeature = {
   events: EventOrchestrator<CameraEventPayloads>
   model: ReturnType<typeof createCameraModel>
+  mount: () => void
   start: () => void
   stop: () => void
 }
@@ -31,6 +32,7 @@ export function createCameraFeature(dependencies: {
   return {
     events,
     model,
+    mount: () => {},
     start: () => {
       browserAdapter.start()
     },

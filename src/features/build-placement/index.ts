@@ -1,30 +1,30 @@
 import type { ReadonlySignal } from '../../core/signal'
+import type { HtmlEventRegistry } from '../../core/html-dsl'
 import { EventOrchestrator } from '../../core/event-orchestrator'
 import type { World } from '../../core/world'
-import { buildings } from '../../Definitions'
-import { worldPointToNearestTile } from '../../core/geometry'
-import {
-  createBuilding,
-  type BuildingsModel,
-  type GameComponentMap,
-} from '../buildings'
+import { type BuildingsModel, type GameComponentMap } from '../buildings'
 import type { CameraModel } from '../camera'
 import type { WorldGenerationModel } from '../world-generation'
+import { placeBuilding } from './actions/place-building'
+import { BuildPlacementBrowserAdapter } from './browser-adapter'
 import { createBuildPlacementCanvasLayer } from './canvas-view-model'
 import type { BuildPlacementEventPayloads } from './events'
-import {
-  getAnchorTileForCenteredFootprint,
-  getFootprintTiles,
-} from './footprint'
+import { connectBuildPlacementHtmlEvents } from './html-event-adapter'
 import { createBuildPlacementHtmlSlots } from './html-view-model'
+import { registerBuildPlacementEventActions } from './register-event-actions'
 import { BuildPlacementState } from './state'
-import { validatePlacement } from './validation'
 
 export type BuildPlacementFeatureDependencies = {
   cameraModel: ReadonlySignal<CameraModel>
   worldModel: ReadonlySignal<WorldGenerationModel>
   buildingsModel: ReadonlySignal<BuildingsModel>
   world: World<GameComponentMap>
+}
+
+export type BuildPlacementMountPayload = {
+  canvasElement: HTMLElement
+  htmlElement: HTMLElement
+  eventRegistry: HtmlEventRegistry
 }
 
 export function createBuildPlacementFeature(
@@ -39,70 +39,57 @@ export function createBuildPlacementFeature(
     dependencies.worldModel,
     dependencies.buildingsModel,
   )
+  let browserAdapter: BuildPlacementBrowserAdapter | null = null
+  let mounted: BuildPlacementMountPayload | null = null
+  let detachHtmlEvents = (): void => {}
+  let started = false
 
-  events.register('buildPlacement.buildingToggled', (payload) => {
-    state.toggleBuilding(payload.definitionId)
-  })
-  events.register('buildPlacement.pointerMoved', (payload) => {
-    state.setPointerScreenPosition(payload)
-  })
-  events.register('buildPlacement.cancelRequested', () => {
-    state.cancel()
-  })
-  events.register('buildPlacement.placeRequested', (payload) => {
-    const snapshot = state.snapshot.get()
-
-    if (snapshot.selectedDefinitionId === null) {
-      return
-    }
-
-    const definition = buildings[snapshot.selectedDefinitionId]
-
-    if (definition === undefined) {
-      return
-    }
-
-    const camera = dependencies.cameraModel.get()
-    const world = dependencies.worldModel.get()
-    const buildingsModel = dependencies.buildingsModel.get()
-    const centerTile = worldPointToNearestTile(
-      camera.screenPointToWorldPoint(payload),
-      world.tileSize,
-    )
-    const anchorTile = getAnchorTileForCenteredFootprint(
-      centerTile,
-      definition.footprint,
-    )
-    const footprintTiles = getFootprintTiles(anchorTile, definition.footprint)
-    const validation = validatePlacement({
-      definition,
-      footprintTiles,
-      bounds: world.bounds,
-      getTerrainAtTile: world.getTerrainAtTile,
-      isOccupied: buildingsModel.isOccupied,
-    })
-
-    if (!validation.canBuild) {
-      return
-    }
-
-    createBuilding(dependencies.world, {
-      definitionId: definition.key,
-      anchorTile,
-      footprintTiles,
-    })
-    state.cancel()
+  registerBuildPlacementEventActions(events, {
+    state,
+    placeBuilding: (point) => {
+      placeBuilding({
+        ...dependencies,
+        state,
+        screenPoint: point,
+      })
+    },
   })
 
   return {
     events,
     htmlSlots,
     canvasLayers,
+    mount: (payload: BuildPlacementMountPayload) => {
+      mounted = payload
+      browserAdapter = new BuildPlacementBrowserAdapter(payload.canvasElement, events)
+    },
+    start: () => {
+      if (started || mounted === null || browserAdapter === null) {
+        return
+      }
+
+      detachHtmlEvents = connectBuildPlacementHtmlEvents(
+        mounted.htmlElement,
+        mounted.eventRegistry,
+        events,
+      )
+      browserAdapter.start()
+      started = true
+    },
+    stop: () => {
+      if (!started) {
+        return
+      }
+
+      detachHtmlEvents()
+      detachHtmlEvents = (): void => {}
+      browserAdapter?.stop()
+      started = false
+    },
   }
 }
 
 export { createBuildPlacementCanvasLayer } from './canvas-view-model'
 export { createBuildPlacementHtmlSlots } from './html-view-model'
-export { BuildPlacementBrowserAdapter } from './browser-adapter'
 export type { BuildPlacementEventPayloads } from './events'
 export type { BuildPlacementStateSnapshot } from './state'

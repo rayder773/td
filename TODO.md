@@ -11,13 +11,16 @@
   - world-size normalization and camera bounds clamping.
 - Wrote the current design spec in `docs/superpowers/specs/2026-05-27-feature-architecture-and-world-bounds-design.md`.
 - Moved world bootstrap and world-size normalization into `world-generation`, with coverage for bounds normalization and bootstrap chunk storage.
+- Refactored `build-placement` event handling to named actions plus `register-event-actions`.
+- Removed direct world bootstrap from `app-shell-module` and switched it to `createWorldGenerationFeature`.
+- Moved `build-placement` browser and html event wiring behind feature-level `mount/start/stop` capabilities.
+- Unified `mount/start/stop` capability shape across `camera`, `world-generation`, and `build-placement`.
 
 ## Next
 
-- Refactor `EventOrchestrator` to support object-style registration.
-- Refactor `camera` and `build-placement` to the normalized feature pattern.
-- Fix camera clamping to map bounds.
-- Update `AGENT.md` with feature file-role rules and TODO maintenance rule.
+- Decide whether `app-shell-module` should expose its own teardown so feature `stop` capabilities are actually used symmetrically.
+- Normalize optional visual capabilities further so shell composition can become more data-driven.
+- Run the full test suite before the next commit.
 
 ## Rule
 

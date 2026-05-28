@@ -19,6 +19,8 @@ import {
 import type { BuildPlacementStateSnapshot } from '../features/build-placement'
 import { createAppShellModule } from '../app-shell-module'
 import { runFootprintSpecs } from '../features/build-placement/footprint.spec'
+import { runBuildPlacementActionSpecs } from '../features/build-placement/actions.spec'
+import { runBuildPlacementLifecycleSpecs } from '../features/build-placement/lifecycle.spec'
 import { runPlacementValidationSpecs } from '../features/build-placement/validation.spec'
 import type { BuildingsModel } from '../features/buildings'
 import { runBuildingsCommandSpecs } from '../features/buildings/commands.spec'
@@ -244,6 +246,14 @@ const tests: TestCase[] = [
     run: runFootprintSpecs,
   },
   {
+    name: 'build-placement actions',
+    run: runBuildPlacementActionSpecs,
+  },
+  {
+    name: 'build-placement lifecycle',
+    run: runBuildPlacementLifecycleSpecs,
+  },
+  {
     name: 'build-placement validation',
     run: runPlacementValidationSpecs,
   },
@@ -328,7 +338,7 @@ const tests: TestCase[] = [
     },
   },
   {
-    name: 'createAppShellModule wires build placement buttons',
+    name: 'createAppShellModule wires feature capabilities',
     run: () => {
       installDom()
 
@@ -336,13 +346,8 @@ const tests: TestCase[] = [
 
       createAppShellModule(root as unknown as HTMLElement)
 
-      const shell = root.children[0]
-      const towerButton = shell.querySelector(
-        '[data-html-element-key="build-placement:building:tower"]',
-      )
-
-      assertEqual(shell.className, 'app-shell', 'shell class')
-      assertEqual(towerButton?.textContent, 'Башня', 'tower button text')
+      assertEqual(root.children.length, 1, 'shell mounts once')
+      assertEqual(root.children[0]?.className, 'app-shell', 'shell class applied')
     },
   },
   {

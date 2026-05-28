@@ -78,6 +78,10 @@ export function runWorldBootstrapSpecs(): void {
     generator: featureGenerator,
   })
 
+  assertEqual(typeof feature.mount, 'function', 'world feature exposes mount capability')
+  assertEqual(typeof feature.start, 'function', 'world feature exposes start capability')
+  assertEqual(typeof feature.stop, 'function', 'world feature exposes stop capability')
+
   const firstFeatureSeed = feature.start()
   const secondFeatureSeed = feature.start()
 
