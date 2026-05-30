@@ -1,7 +1,7 @@
-import type { EventOrchestrator } from '../../core/event-orchestrator'
 import { cancelPlacement } from './actions/cancel-placement'
 import { toggleSelectedBuilding } from './actions/toggle-selected-building'
 import { updatePointerPosition } from './actions/update-pointer-position'
+import type { EventOrchestrator } from '../../core/event-orchestrator'
 import type { BuildPlacementEventPayloads } from './events'
 import type { BuildPlacementState } from './state'
 

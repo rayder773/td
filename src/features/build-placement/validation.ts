@@ -1,12 +1,8 @@
-import type { BuildingDefinition, TerrainType } from '../../Definitions'
 import type { TilePoint, WorldBounds } from '../../core/geometry'
 import { isTileInsideBounds } from '../../core/geometry'
+import type { BuildingDefinition, TerrainType } from '../../Definitions'
 
-export type PlacementInvalidReason =
-  | 'terrain'
-  | 'occupied'
-  | 'outside-world'
-  | 'missing-terrain'
+export type PlacementInvalidReason = 'terrain' | 'occupied' | 'outside-world' | 'missing-terrain'
 
 export type PlacementCellPreview = TilePoint & {
   isValid: boolean
@@ -26,9 +22,7 @@ export type PlacementValidationInput = {
   isOccupied: (tile: TilePoint) => boolean
 }
 
-export function validatePlacement(
-  input: PlacementValidationInput,
-): PlacementValidation {
+export function validatePlacement(input: PlacementValidationInput): PlacementValidation {
   const cells = input.footprintTiles.map((tile): PlacementCellPreview => {
     if (!isTileInsideBounds(tile, input.bounds)) {
       return { ...tile, isValid: false, reason: 'outside-world' }

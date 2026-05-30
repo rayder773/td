@@ -1,20 +1,14 @@
-import { buildings } from '../../../Definitions'
 import { worldPointToNearestTile } from '../../../core/geometry'
+import { buildings } from '../../../Definitions'
+import { createBuilding } from '../../buildings'
+import { getAnchorTileForCenteredFootprint, getFootprintTiles } from '../footprint'
+import { validatePlacement } from '../validation'
 import type { ReadonlySignal } from '../../../core/signal'
 import type { World } from '../../../core/world'
-import {
-  createBuilding,
-  type BuildingsModel,
-  type GameComponentMap,
-} from '../../buildings'
+import type { BuildingsModel, GameComponentMap } from '../../buildings'
 import type { CameraModel } from '../../camera'
 import type { WorldGenerationModel } from '../../world-generation'
-import {
-  getAnchorTileForCenteredFootprint,
-  getFootprintTiles,
-} from '../footprint'
 import type { BuildPlacementState } from '../state'
-import { validatePlacement } from '../validation'
 
 export function placeBuilding(dependencies: {
   state: BuildPlacementState
@@ -43,10 +37,7 @@ export function placeBuilding(dependencies: {
     camera.screenPointToWorldPoint(dependencies.screenPoint),
     world.tileSize,
   )
-  const anchorTile = getAnchorTileForCenteredFootprint(
-    centerTile,
-    definition.footprint,
-  )
+  const anchorTile = getAnchorTileForCenteredFootprint(centerTile, definition.footprint)
   const footprintTiles = getFootprintTiles(anchorTile, definition.footprint)
   const validation = validatePlacement({
     definition,

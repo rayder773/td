@@ -1,18 +1,18 @@
-import type { ReadonlySignal } from '../../core/signal'
-import type { HtmlEventRegistry } from '../../core/html-dsl'
 import { EventOrchestrator } from '../../core/event-orchestrator'
-import type { World } from '../../core/world'
-import { type BuildingsModel, type GameComponentMap } from '../buildings'
-import type { CameraModel } from '../camera'
-import type { WorldGenerationModel } from '../world-generation'
 import { placeBuilding } from './actions/place-building'
 import { BuildPlacementBrowserAdapter } from './browser-adapter'
 import { createBuildPlacementCanvasLayer } from './canvas-view-model'
-import type { BuildPlacementEventPayloads } from './events'
 import { connectBuildPlacementHtmlEvents } from './html-event-adapter'
 import { createBuildPlacementHtmlSlots } from './html-view-model'
 import { registerBuildPlacementEventActions } from './register-event-actions'
 import { BuildPlacementState } from './state'
+import type { HtmlEventRegistry } from '../../core/html-dsl'
+import type { ReadonlySignal } from '../../core/signal'
+import type { World } from '../../core/world'
+import type { BuildingsModel, GameComponentMap } from '../buildings'
+import type { CameraModel } from '../camera'
+import type { WorldGenerationModel } from '../world-generation'
+import type { BuildPlacementEventPayloads } from './events'
 
 export type BuildPlacementFeatureDependencies = {
   cameraModel: ReadonlySignal<CameraModel>
@@ -27,9 +27,7 @@ export type BuildPlacementMountPayload = {
   eventRegistry: HtmlEventRegistry
 }
 
-export function createBuildPlacementFeature(
-  dependencies: BuildPlacementFeatureDependencies,
-) {
+export function createBuildPlacementFeature(dependencies: BuildPlacementFeatureDependencies) {
   const events = new EventOrchestrator<BuildPlacementEventPayloads>()
   const state = new BuildPlacementState()
   const htmlSlots = createBuildPlacementHtmlSlots(state.snapshot)

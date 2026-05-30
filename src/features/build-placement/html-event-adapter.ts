@@ -1,6 +1,5 @@
+import type { EventOrchestrator, EventType } from '../../core/event-orchestrator'
 import type { HtmlEventRegistry } from '../../core/html-dsl'
-import type { EventType } from '../../core/event-orchestrator'
-import type { EventOrchestrator } from '../../core/event-orchestrator'
 import type { BuildPlacementEventPayloads } from './events'
 
 export function connectBuildPlacementHtmlEvents(
@@ -17,10 +16,7 @@ export function connectBuildPlacementHtmlEvents(
 
     const type = declaration.type as EventType<BuildPlacementEventPayloads>
 
-    events.dispatch(
-      type,
-      declaration.payload as BuildPlacementEventPayloads[typeof type],
-    )
+    events.dispatch(type, declaration.payload as BuildPlacementEventPayloads[typeof type])
   }
 
   element.addEventListener('click', handleClick)

@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "format": "biome format --write .",
     "test": "node --experimental-strip-types --import ./src/type-tests/register-loader.mjs src/type-tests/run.ts",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.4.16",
     "typescript": "~6.0.2",
     "vite": "^8.0.12"
   },

@@ -1,5 +1,6 @@
-import { computed, type ReadonlySignal } from '../../core/signal'
+import { computed } from '../../core/signal'
 import type { Point } from '../../core/geometry'
+import type { ReadonlySignal } from '../../core/signal'
 import type { CameraSnapshot } from './state'
 
 export type CameraWorldSize = {
