@@ -1,3 +1,387 @@
-export function World() {
-  return {}
+import Alea from 'alea'
+import { createNoise2D } from 'simplex-noise'
+import {
+  canvasGroup,
+  canvasLayer,
+  canvasList,
+  canvasObject,
+  clamp01,
+  computed,
+  reactive,
+  readOnly,
+  ref,
+} from '../../core'
+import { chunkSize, terrainGenerationConfig, tileSize } from './definitions'
+import type { CanvasDslNode } from '../../core'
+import type {
+  ChunkTile,
+  GeneratedWorldChunk,
+  TerrainGenerationConfig,
+  TerrainNoiseLayerConfig,
+  TerrainType,
+} from './definitions'
+
+export function World(): WorldModel {
+  const deps = ref<WorldDeps>(createDefaultDeps())
+  const state = reactive<WorldState>({
+    chunks: [],
+    seed: '',
+  })
+
+  const utils = Utils(state, deps)
+  const actions = Actions(state, deps, utils)
+  const handlers = Handlers(actions)
+  const view = computed<WorldView>(() => {
+    return canvasLayer(
+      'world',
+      canvasList(state.chunks, (chunk) =>
+        canvasGroup(
+          chunk.key,
+          chunk,
+          canvasList(chunk.tiles, (object) =>
+            canvasObject(`${object.x}:${object.y}`, object, {
+              click: () => handlers.onGeneratedWorldObjectClick(object),
+            }),
+          ),
+        ),
+      ),
+    )
+  })
+
+  return Model(state, utils, actions, view)
 }
+
+function Utils(state: WorldState, deps: { value: WorldDeps }) {
+  return {
+    // Возвращает переданный seed или создает новый, если seed пустой.
+    resolveSeed(seed?: string): string {
+      return seed && seed !== '' ? seed : this.createSeed()
+    },
+    // Создает простой уникальный seed для генерации мира.
+    createSeed(): string {
+      return `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`
+    },
+    // Мир большой, поэтому мы режем его на чанки.
+    // Эта функция создает только те чанки, которых еще нет в state.
+    createMissingChunksForBounds(
+      bounds: WorldBounds,
+      currentChunkSize: number,
+    ): GeneratedWorldChunk[] {
+      const chunksWide = Math.max(1, Math.ceil(bounds.widthTiles / currentChunkSize))
+      const chunksHigh = Math.max(1, Math.ceil(bounds.heightTiles / currentChunkSize))
+      const existingKeys = new Set(state.chunks.map((chunk) => chunk.key))
+      const chunks: GeneratedWorldChunk[] = []
+
+      for (let chunkY = 0; chunkY < chunksHigh; chunkY += 1) {
+        for (let chunkX = 0; chunkX < chunksWide; chunkX += 1) {
+          const key = this.createChunkKey(chunkX, chunkY)
+
+          if (existingKeys.has(key)) {
+            continue
+          }
+
+          chunks.push({
+            chunkX,
+            chunkY,
+            key,
+            tiles: this.createChunkTiles(chunkX, chunkY),
+          })
+        }
+      }
+
+      return chunks
+    },
+    // Создает стабильный ключ чанка по его координатам.
+    createChunkKey(chunkX: number, chunkY: number): GeneratedWorldChunk['key'] {
+      return `${chunkX}:${chunkY}`
+    },
+    // Переводит размеры мира из тайлов в пиксели для внешних фич, например камеры.
+    getWorldPixelSize(): WorldPixelSize {
+      const bounds = this.getWorldBounds()
+
+      return {
+        width: bounds.widthTiles * deps.value.tileSize,
+        height: bounds.heightTiles * deps.value.tileSize,
+      }
+    },
+    // Вычисляет фактические границы мира из текущего viewport, tileSize и gap.
+    getWorldBounds(): WorldBounds {
+      const currentDeps = deps.value
+      const widthTiles = Math.ceil(
+        (currentDeps.viewport.width + currentDeps.gap * 2) / currentDeps.tileSize,
+      )
+      const heightTiles = Math.ceil(
+        (currentDeps.viewport.height + currentDeps.gap * 2) / currentDeps.tileSize,
+      )
+
+      return {
+        widthTiles,
+        heightTiles,
+      }
+    },
+    // Генерирует обычные объекты тайлов для одного чанка без записи в state.
+    createChunkTiles(chunkX: number, chunkY: number): ChunkTile[] {
+      const currentDeps = deps.value
+      const sampleTerrain = this.createTerrainSampler(
+        state.seed,
+        currentDeps.terrainGenerationConfig,
+      )
+      const tiles: ChunkTile[] = []
+
+      for (let localY = 0; localY < currentDeps.chunkSize; localY += 1) {
+        for (let localX = 0; localX < currentDeps.chunkSize; localX += 1) {
+          const x = chunkX * currentDeps.chunkSize + localX
+          const y = chunkY * currentDeps.chunkSize + localY
+          const sample = sampleTerrain(x, y)
+
+          tiles.push({
+            x,
+            y,
+            terrain: sample.terrain,
+            noiseValue: sample.height,
+          })
+        }
+      }
+
+      return tiles
+    },
+    // Создает sampler terrain, который по координатам тайла возвращает высоту и тип terrain.
+    createTerrainSampler(seed: string, config: TerrainGenerationConfig) {
+      const heightNoise = this.createLayerNoise(seed, 'height', config.height)
+      const detailNoise = this.createLayerNoise(seed, 'height-detail', config.heightDetail)
+      const moistureNoise = this.createLayerNoise(seed, 'moisture', config.moisture)
+      const riverNoise = this.createLayerNoise(seed, 'river', config.river)
+      const pathNoise = this.createLayerNoise(seed, 'path', config.path)
+
+      return (x: number, y: number): TerrainSample => {
+        const detailWeight = config.heightDetail.weight
+        const height = clamp01(
+          heightNoise(x, y) * (1 - detailWeight) + detailNoise(x, y) * detailWeight,
+        )
+        const moisture = moistureNoise(x, y)
+        const riverDistance = Math.abs(riverNoise(x, y) - 0.5)
+        const pathDistance = Math.abs(
+          pathNoise(x + config.path.offsetX, y + config.path.offsetY) - 0.5,
+        )
+        const metrics: TerrainMetrics = {
+          height,
+          moisture,
+          riverDistance,
+          pathDistance,
+        }
+
+        return {
+          terrain: this.getTerrainFromMetrics(metrics, config),
+          height,
+        }
+      }
+    },
+    // Создает один слой simplex-noise с отдельным salt для независимой карты значений.
+    createLayerNoise(seed: string, salt: string, config: TerrainNoiseLayerConfig) {
+      const random = Alea(`${seed}:${salt}`)
+      const noise2D = createNoise2D(random)
+
+      return (x: number, y: number): number => {
+        let amplitude = 1
+        let frequency = 1
+        let value = 0
+        let amplitudeSum = 0
+
+        for (let octave = 0; octave < config.octaves; octave += 1) {
+          value +=
+            noise2D((x / config.scale) * frequency, (y / config.scale) * frequency) * amplitude
+          amplitudeSum += amplitude
+          amplitude *= 0.5
+          frequency *= 2
+        }
+
+        return value / amplitudeSum / 2 + 0.5
+      }
+    },
+    // Превращает рассчитанные метрики terrain в итоговый тип тайла.
+    getTerrainFromMetrics(metrics: TerrainMetrics, config: TerrainGenerationConfig): TerrainType {
+      if (metrics.height < config.waterMaxHeight) {
+        return 'water'
+      }
+
+      if (
+        metrics.riverDistance < config.river.bridgeWidth &&
+        metrics.pathDistance < config.path.bridgeWidth &&
+        metrics.height > config.river.minHeight &&
+        metrics.height < config.path.maxHeight
+      ) {
+        return 'bridge'
+      }
+
+      if (
+        metrics.riverDistance < config.river.width &&
+        metrics.height > config.river.minHeight &&
+        metrics.height < config.river.maxHeight
+      ) {
+        return 'river'
+      }
+
+      if (metrics.height < config.sandMaxHeight) {
+        return 'sand'
+      }
+
+      if (
+        metrics.pathDistance < config.path.width &&
+        metrics.height < config.path.maxHeight &&
+        metrics.moisture < config.path.maxMoisture
+      ) {
+        return 'path'
+      }
+
+      if (metrics.height > config.snowMinHeight) {
+        return 'snow'
+      }
+
+      if (metrics.height > config.mountainMinHeight) {
+        return 'mountain'
+      }
+
+      if (metrics.moisture > config.forestMinMoisture && metrics.height > config.forestMinHeight) {
+        return 'forest'
+      }
+
+      return 'grass'
+    },
+  }
+}
+
+function Actions(state: WorldState, deps: { value: WorldDeps }, utils: ReturnType<typeof Utils>) {
+  return {
+    // Обновляет зависимости фичи после инициализации, сохраняя дефолты для не переданных полей.
+    setDeps(nextDeps: Partial<WorldDeps>): void {
+      deps.value = {
+        ...deps.value,
+        ...nextDeps,
+      }
+    },
+    // Инициализирует мир: резолвит seed, считает bounds и добавляет недостающие чанки.
+    bootstrapWorld(): string {
+      const currentDeps = deps.value
+      const seed = utils.resolveSeed(state.seed || currentDeps.seed)
+
+      state.seed = seed
+
+      const bounds = utils.getWorldBounds()
+      const missingChunks = utils.createMissingChunksForBounds(bounds, currentDeps.chunkSize)
+
+      if (missingChunks.length === 0) {
+        return seed
+      }
+
+      state.chunks = [...state.chunks, ...missingChunks]
+
+      return seed
+    },
+    // Фиксирует клик по сгенерированному объекту мира и вызывает внешний callback из deps.
+    handleGeneratedWorldObjectClick(object: ChunkTile): void {
+      const payload: GeneratedWorldObjectClickPayload = {
+        object,
+        tileX: object.x,
+        tileY: object.y,
+        terrain: object.terrain,
+      }
+
+      deps.value.onGeneratedWorldObjectClick?.(payload)
+    },
+  }
+}
+
+function Handlers(actions: ReturnType<typeof Actions>) {
+  return {
+    onGeneratedWorldObjectClick(object: ChunkTile): void {
+      actions.handleGeneratedWorldObjectClick(object)
+    },
+  }
+}
+
+function Model(
+  state: WorldState,
+  utils: ReturnType<typeof Utils>,
+  actions: ReturnType<typeof Actions>,
+  view: { value: WorldView },
+): WorldModel {
+  return {
+    setDeps: actions.setDeps,
+    start: actions.bootstrapWorld,
+    bootstrap: actions.bootstrapWorld,
+    getState: () => readOnly(state),
+    getView: () => readOnly(view.value),
+    getWorldSize: utils.getWorldPixelSize,
+  }
+}
+
+function createDefaultDeps(): WorldDeps {
+  return {
+    viewport: { width: 0, height: 0 },
+    gap: 0,
+    tileSize,
+    chunkSize,
+    terrainGenerationConfig,
+    seed: '',
+  }
+}
+
+type WorldModel = {
+  setDeps: (deps: Partial<WorldDeps>) => void
+  start: () => string
+  bootstrap: () => string
+  getState: () => WorldState
+  getView: () => WorldView
+  getWorldSize: () => WorldPixelSize
+}
+
+type WorldDeps = {
+  viewport: WorldViewport
+  gap: number
+  tileSize: number
+  chunkSize: number
+  terrainGenerationConfig: TerrainGenerationConfig
+  seed?: string
+  onGeneratedWorldObjectClick?: (payload: GeneratedWorldObjectClickPayload) => void
+}
+
+type WorldState = {
+  chunks: GeneratedWorldChunk[]
+  seed: string
+}
+
+type WorldBounds = {
+  widthTiles: number
+  heightTiles: number
+}
+
+type WorldViewport = {
+  width: number
+  height: number
+}
+
+type WorldPixelSize = {
+  width: number
+  height: number
+}
+
+type TerrainSample = {
+  terrain: TerrainType
+  height: number
+}
+
+type TerrainMetrics = {
+  height: number
+  moisture: number
+  riverDistance: number
+  pathDistance: number
+}
+
+type GeneratedWorldObjectClickPayload = {
+  object: ChunkTile
+  tileX: number
+  tileY: number
+  terrain: TerrainType
+}
+
+type WorldView = CanvasDslNode
