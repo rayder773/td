@@ -1,12 +1,8 @@
-import {
-  chunkSize,
-  terrainGenerationConfig,
-  terrainRules,
-  type GeneratedWorldChunk,
-} from '../../Definitions'
+import { chunkSize, terrainGenerationConfig, terrainRules } from '../../Definitions'
 import { createChunkTiles } from './chunk-generation'
-import type { ChunkRequest } from './chunk-coordinates'
 import { createTerrainSampler } from './terrain-noise'
+import type { GeneratedWorldChunk } from '../../Definitions'
+import type { ChunkRequest } from './chunk-coordinates'
 
 export class WorldGenerator {
   generateChunks(seed: string, chunks: ChunkRequest[]): GeneratedWorldChunk[] {
@@ -20,13 +16,7 @@ export class WorldGenerator {
       chunkX: chunk.chunkX,
       chunkY: chunk.chunkY,
       key: chunk.key,
-      tiles: createChunkTiles(
-        chunk.chunkX,
-        chunk.chunkY,
-        chunkSize,
-        terrainRules,
-        sampleTerrain,
-      ),
+      tiles: createChunkTiles(chunk.chunkX, chunk.chunkY, chunkSize, terrainRules, sampleTerrain),
     }))
   }
 }

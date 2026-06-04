@@ -1,4 +1,5 @@
-import { Signal, type ReadonlySignal } from '../../core/signal'
+import { Signal } from '../../core/signal'
+import type { ReadonlySignal } from '../../core/signal'
 import type { GeneratedWorldChunk } from '../../Definitions'
 import type { ChunkRequest } from './chunk-coordinates'
 

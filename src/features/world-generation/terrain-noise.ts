@@ -1,6 +1,5 @@
 import Alea from 'alea'
 import { createNoise2D } from 'simplex-noise'
-
 import type {
   TerrainGenerationConfig,
   TerrainNoiseLayerConfig,
@@ -36,11 +35,7 @@ export function createTerrainNoise(options: TerrainNoiseOptions) {
     let amplitudeSum = 0
 
     for (let octave = 0; octave < options.octaves; octave += 1) {
-      value +=
-        noise2D(
-          (x / options.scale) * frequency,
-          (y / options.scale) * frequency,
-        ) * amplitude
+      value += noise2D((x / options.scale) * frequency, (y / options.scale) * frequency) * amplitude
       amplitudeSum += amplitude
       amplitude *= 0.5
       frequency *= 2
@@ -50,10 +45,7 @@ export function createTerrainNoise(options: TerrainNoiseOptions) {
   }
 }
 
-export function createTerrainSampler(
-  seed: string,
-  config: TerrainGenerationConfig,
-) {
+export function createTerrainSampler(seed: string, config: TerrainGenerationConfig) {
   const heightNoise = createLayerNoise(seed, 'height', config.height)
   const detailNoise = createLayerNoise(seed, 'height-detail', config.heightDetail)
   const moistureNoise = createLayerNoise(seed, 'moisture', config.moisture)
@@ -90,8 +82,7 @@ function sampleTerrainMetrics(
 ): TerrainMetrics {
   const detailWeight = config.heightDetail.weight
   const height = clamp01(
-    layers.heightNoise(x, y) * (1 - detailWeight) +
-      layers.detailNoise(x, y) * detailWeight,
+    layers.heightNoise(x, y) * (1 - detailWeight) + layers.detailNoise(x, y) * detailWeight,
   )
 
   return {
@@ -149,21 +140,14 @@ function getTerrainFromMetrics(
     return 'mountain'
   }
 
-  if (
-    metrics.moisture > config.forestMinMoisture &&
-    metrics.height > config.forestMinHeight
-  ) {
+  if (metrics.moisture > config.forestMinMoisture && metrics.height > config.forestMinHeight) {
     return 'forest'
   }
 
   return 'grass'
 }
 
-function createLayerNoise(
-  seed: string,
-  salt: string,
-  config: TerrainNoiseLayerConfig,
-) {
+function createLayerNoise(seed: string, salt: string, config: TerrainNoiseLayerConfig) {
   return createTerrainNoise({
     seed: `${seed}:${salt}`,
     scale: config.scale,
