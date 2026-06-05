@@ -1,18 +1,19 @@
 import Alea from 'alea'
 import { createNoise2D } from 'simplex-noise'
 import {
-  canvasGroup,
-  canvasLayer,
-  canvasList,
-  canvasObject,
   clamp01,
   computed,
+  group,
+  layer,
+  list,
+  on,
   reactive,
   readOnly,
+  rect,
   ref,
 } from '../../core'
 import { chunkSize, terrainGenerationConfig, tileSize } from './definitions'
-import type { CanvasDslNode } from '../../core'
+import type { DrawNode } from '../../core'
 import type {
   ChunkTile,
   GeneratedWorldChunk,
@@ -32,16 +33,18 @@ export function World(): WorldModel {
   const actions = Actions(state, deps, utils)
   const handlers = Handlers(actions)
   const view = computed<WorldView>(() => {
-    return canvasLayer(
+    return layer(
       'world',
-      canvasList(state.chunks, (chunk) =>
-        canvasGroup(
+      list(state.chunks, (chunk) =>
+        group(
           chunk.key,
           chunk,
-          canvasList(chunk.tiles, (object) =>
-            canvasObject(`${object.x}:${object.y}`, object, {
-              click: () => handlers.onGeneratedWorldObjectClick(object),
-            }),
+          list(chunk.tiles, (object) =>
+            rect(
+              `${object.x}:${object.y}`,
+              object,
+              on('click', () => handlers.onGeneratedWorldObjectClick(object)),
+            ),
           ),
         ),
       ),
@@ -384,4 +387,4 @@ type GeneratedWorldObjectClickPayload = {
   terrain: TerrainType
 }
 
-type WorldView = CanvasDslNode
+type WorldView = DrawNode
