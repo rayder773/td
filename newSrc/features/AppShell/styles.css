@@ -1,0 +1,54 @@
+.app-shell {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #101820;
+}
+
+.app-shell canvas {
+  display: block;
+}
+
+.html-surface {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.app-shell-html {
+  position: absolute;
+  inset: 0;
+}
+
+.html-slot {
+  position: absolute;
+}
+
+.html-slot--bottom-panel {
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px;
+  background: rgba(18, 24, 31, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.build-panel__item {
+  pointer-events: auto;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #f4f7fb;
+  color: #111827;
+  font: inherit;
+  cursor: pointer;
+}
+
+.build-panel__item--selected {
+  background: #4f8cff;
+  color: #ffffff;
+}

@@ -1,10 +1,6 @@
-import { CanvasSurface, createCanvasViewModel } from './surfaces/canvas/canvas-surface'
-import { HtmlSurface, createHtmlViewModel } from './surfaces/html/html-surface'
 import { World } from '../core/world'
 import { defaultWorldConfig } from '../Definitions'
-import {
-  createBuildPlacementFeature,
-} from '../features/build-placement'
+import { createBuildPlacementFeature } from '../features/build-placement'
 import {
   createBuildingsCanvasLayer,
   createBuildingsModel,
@@ -15,6 +11,8 @@ import {
   createTerrainCanvasLayer,
   createWorldGenerationFeature,
 } from '../features/world-generation'
+import { CanvasSurface, createCanvasViewModel } from './surfaces/canvas/canvas-surface'
+import { createHtmlViewModel, HtmlSurface } from './surfaces/html/html-surface'
 import './styles.css'
 
 export type AppShellModule = {
@@ -46,11 +44,7 @@ export function createAppShellModule(root: HTMLElement): AppShellModule {
   const worldModel = worldFeature.model
   const buildingsModel = createBuildingsModel(world)
   const terrainLayer = createTerrainCanvasLayer(worldModel, camera.model)
-  const buildingsLayer = createBuildingsCanvasLayer(
-    buildingsModel,
-    worldModel,
-    camera.model,
-  )
+  const buildingsLayer = createBuildingsCanvasLayer(buildingsModel, worldModel, camera.model)
   const buildPlacement = createBuildPlacementFeature({
     cameraModel: camera.model,
     worldModel,
