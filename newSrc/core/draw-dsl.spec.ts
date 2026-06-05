@@ -35,7 +35,11 @@ describe('draw DSL', () => {
 
   it('creates data groups and plain groups', () => {
     const data = { chunkX: 1, chunkY: 2 }
-    const child = rect('tile', { terrain: 'grass' }, on('click', () => undefined))
+    const child = rect(
+      'tile',
+      { terrain: 'grass' },
+      on('click', () => undefined),
+    )
     const dataGroup = group('chunk', data, [child], { x: 12, y: 24, alpha: 0.5 })
     const plainGroup = group('overlay', [child], { rotation: 0.25, visible: true })
 
@@ -76,7 +80,12 @@ describe('draw DSL', () => {
     const compatible = rect('compatible-rect', data, click)
     const dataWithShape = rect('data-shape-rect', data, shape, move)
 
-    expect(explicit).toEqual({ type: 'rect', key: 'explicit-rect', ...shape, events: [click, move] })
+    expect(explicit).toEqual({
+      type: 'rect',
+      key: 'explicit-rect',
+      ...shape,
+      events: [click, move],
+    })
     expect(explicit.events[0]?.handler).toBe(click.handler)
     expect(compatible).toEqual({ type: 'rect', key: 'compatible-rect', data, events: [click] })
     expect(compatible.data).toBe(data)
@@ -92,11 +101,7 @@ describe('draw DSL', () => {
   it('creates circles, lines, and text nodes', () => {
     const data = { id: 'label-target' }
     const click = on('click', () => undefined)
-    const circleNode = circle(
-      'range',
-      { x: 20, y: 30, radius: 10, fill: '#99cc00', data },
-      click,
-    )
+    const circleNode = circle('range', { x: 20, y: 30, radius: 10, fill: '#99cc00', data }, click)
     const defaultLine = line('path', { x1: 0, y1: 1, x2: 2, y2: 3 })
     const styledLine = line('laser', {
       x1: 4,

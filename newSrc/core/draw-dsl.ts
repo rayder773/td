@@ -158,11 +158,7 @@ export function layer(
   }
 }
 
-export function group(
-  key: string,
-  children?: DrawNode[],
-  options?: DrawGroupOptions,
-): DrawGroupNode
+export function group(key: string, children?: DrawNode[], options?: DrawGroupOptions): DrawGroupNode
 export function group<TData>(
   key: string,
   data: TData,
@@ -196,16 +192,8 @@ export function group<TData>(
   }
 }
 
-export function rect(
-  key: string,
-  shape: DrawRectShape,
-  ...events: DrawEvent[]
-): DrawRectNode
-export function rect<TData>(
-  key: string,
-  data: TData,
-  ...events: DrawEvent[]
-): DrawRectNode<TData>
+export function rect(key: string, shape: DrawRectShape, ...events: DrawEvent[]): DrawRectNode
+export function rect<TData>(key: string, data: TData, ...events: DrawEvent[]): DrawRectNode<TData>
 export function rect<TData>(
   key: string,
   data: TData,
@@ -314,9 +302,7 @@ function isRectShape(value: unknown): value is DrawRectShape {
 
 function isDrawEvent(value: unknown): value is DrawEvent {
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as Partial<DrawEvent>).type === 'event'
+    typeof value === 'object' && value !== null && (value as Partial<DrawEvent>).type === 'event'
   )
 }
 
