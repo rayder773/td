@@ -1,5 +1,9 @@
 import type { DrawCanvasNode } from './draw-dsl'
 
+export type ReactiveValue<T> = Readonly<{ value: T }>
+export type DomValue<T> = T | ReactiveValue<T>
+export type DomPrimitive = string | number | boolean
+
 export type DomEvent = {
   type: 'event'
   event: keyof HTMLElementEventMap
@@ -14,27 +18,25 @@ export type WindowEventDescriptor = {
 
 export type TextNode = {
   type: 'text'
-  content: string
+  content: DomValue<DomPrimitive>
+  windowEvents: WindowEventDescriptor[]
 }
 
 export type ButtonNode = {
   type: 'button'
-  label: string
+  label: DomValue<DomPrimitive>
   events: DomEvent[]
+  windowEvents: WindowEventDescriptor[]
 }
 
 export type RepeatKey = string | number
 
-export type RepeatEntry<TItem> = {
-  key: RepeatKey
-  node: BlockNode
-  item: TItem
-}
-
 export type RepeatNode<TItem = unknown> = {
   type: 'repeat'
-  items: TItem[]
-  entries: RepeatEntry<TItem>[]
+  items: DomValue<readonly TItem[]>
+  keySelector(item: TItem, index: number): RepeatKey
+  renderItem(item: TItem, index: number): BlockNode
+  windowEvents: WindowEventDescriptor[]
 }
 
 export type BlockChild = TextNode | ButtonNode | BlockNode | RepeatNode | DrawCanvasNode
@@ -43,21 +45,27 @@ export type BlockNode = {
   type: 'block'
   children: BlockChild[]
   events: DomEvent[]
+  windowEvents: WindowEventDescriptor[]
 }
 
 export type TitleDirective = {
   type: 'title'
-  content: string
+  content: DomValue<DomPrimitive>
 }
 
 export type HtmlNode = {
   type: 'html'
   target: 'body'
-  title?: string
+  title?: DomValue<DomPrimitive>
   roots: BlockNode[]
+  windowEvents: WindowEventDescriptor[]
 }
 
-export function html(...entries: Array<TitleDirective | BlockNode>): HtmlNode {
+type NodeEvent = DomEvent | WindowEventDescriptor
+
+export function html(
+  ...entries: Array<TitleDirective | BlockNode | WindowEventDescriptor>
+): HtmlNode {
   const titleDirective = entries.find((entry): entry is TitleDirective => entry.type === 'title')
 
   return {
@@ -65,36 +73,49 @@ export function html(...entries: Array<TitleDirective | BlockNode>): HtmlNode {
     target: 'body',
     ...(titleDirective === undefined ? {} : { title: titleDirective.content }),
     roots: entries.filter((entry): entry is BlockNode => entry.type === 'block'),
+    windowEvents: entries.filter(
+      (entry): entry is WindowEventDescriptor => entry.type === 'windowEvent',
+    ),
   }
 }
 
-export function title(content: string): TitleDirective {
+export function title(content: DomValue<DomPrimitive>): TitleDirective {
   return {
     type: 'title',
     content,
   }
 }
 
-export function block(...entries: Array<BlockChild | DomEvent>): BlockNode {
+export function block(...entries: Array<BlockChild | NodeEvent>): BlockNode {
   return {
     type: 'block',
-    children: entries.filter((entry): entry is BlockChild => entry.type !== 'event'),
+    children: entries.filter((entry): entry is BlockChild => !isNodeEvent(entry)),
     events: entries.filter((entry): entry is DomEvent => entry.type === 'event'),
+    windowEvents: entries.filter(
+      (entry): entry is WindowEventDescriptor => entry.type === 'windowEvent',
+    ),
   }
 }
 
-export function text(content: string): TextNode {
+export function text(
+  content: DomValue<DomPrimitive>,
+  ...windowEvents: WindowEventDescriptor[]
+): TextNode {
   return {
     type: 'text',
     content,
+    windowEvents,
   }
 }
 
-export function button(label: string, ...events: DomEvent[]): ButtonNode {
+export function button(label: DomValue<DomPrimitive>, ...events: NodeEvent[]): ButtonNode {
   return {
     type: 'button',
     label,
-    events,
+    events: events.filter((event): event is DomEvent => event.type === 'event'),
+    windowEvents: events.filter(
+      (event): event is WindowEventDescriptor => event.type === 'windowEvent',
+    ),
   }
 }
 
@@ -110,31 +131,21 @@ export function on<K extends keyof HTMLElementEventMap>(
 }
 
 export function repeat<TItem>(
-  items: TItem[],
+  items: DomValue<readonly TItem[]>,
   keySelector: (item: TItem, index: number) => RepeatKey,
   renderItem: (item: TItem, index: number) => BlockNode,
+  ...windowEvents: WindowEventDescriptor[]
 ): RepeatNode<TItem> {
-  const keys = new Set<RepeatKey>()
-  const entries = items.map((item, index): RepeatEntry<TItem> => {
-    const key = keySelector(item, index)
-
-    if (keys.has(key)) {
-      throw new Error(`repeat() received duplicate key: ${String(key)}`)
-    }
-
-    keys.add(key)
-
-    return {
-      key,
-      node: renderItem(item, index),
-      item,
-    }
-  })
+  if (Array.isArray(items)) {
+    assertUniqueRepeatKeys(items, keySelector)
+  }
 
   return {
     type: 'repeat',
     items,
-    entries,
+    keySelector,
+    renderItem,
+    windowEvents,
   }
 }
 
@@ -147,4 +158,25 @@ export function onWindow<K extends keyof WindowEventMap>(
     event,
     handler: handler as WindowEventDescriptor['handler'],
   }
+}
+
+function isNodeEvent(entry: BlockChild | NodeEvent): entry is NodeEvent {
+  return entry.type === 'event' || entry.type === 'windowEvent'
+}
+
+function assertUniqueRepeatKeys<TItem>(
+  items: readonly TItem[],
+  keySelector: (item: TItem, index: number) => RepeatKey,
+): void {
+  const keys = new Set<RepeatKey>()
+
+  items.forEach((item, index) => {
+    const key = keySelector(item, index)
+
+    if (keys.has(key)) {
+      throw new Error(`repeat() received duplicate key: ${String(key)}`)
+    }
+
+    keys.add(key)
+  })
 }

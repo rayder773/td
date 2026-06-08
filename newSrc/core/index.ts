@@ -1,3 +1,6 @@
+export { mountHtml } from './adapters/htmlAdapter'
+export * as dom from './dom'
 export * from './draw-dsl'
 export * from './reactivity'
 export * from './utils'
+export type { DisposeHtml } from './adapters/htmlAdapter'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computed, reactive, readOnly, ref } from './reactivity'
+import { computed, effect, reactive, readOnly, ref } from './reactivity'
 
 describe('reactivity', () => {
   it('creates refs with mutable values', () => {
@@ -90,5 +90,32 @@ describe('reactivity', () => {
     expect(readonlyState).toBe(state)
     expect(readonlyCount).toBe(count)
     expect(readonlyCount.value).toBe(1)
+  })
+
+  it('runs effects for deep reactive changes and stops them explicitly', () => {
+    const state = reactive({ nested: { count: 1 } })
+    const values: number[] = []
+    const stop = effect(() => {
+      values.push(state.nested.count)
+    })
+
+    state.nested.count = 2
+    stop()
+    state.nested.count = 3
+
+    expect(values).toEqual([1, 2])
+  })
+
+  it('makes arrays stored in refs reactive', () => {
+    const items = ref([1])
+    let length = 0
+    const stop = effect(() => {
+      length = items.value.length
+    })
+
+    items.value.push(2)
+
+    expect(length).toBe(2)
+    stop()
   })
 })

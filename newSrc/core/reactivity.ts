@@ -1,7 +1,7 @@
 type Dependency = Set<ReactiveEffect>
 type DependencyMap = Map<PropertyKey, Dependency>
 
-type ReactiveEffectScheduler = () => void
+type ReactiveEffectScheduler = (run: () => void) => void
 
 type Ref<T> = {
   value: T
@@ -15,15 +15,29 @@ type ReadOnlyRef<T> = {
   readonly value: T
 }
 
+type EffectOptions = {
+  scheduler?: ReactiveEffectScheduler
+}
+
+type StopEffect = () => void
+
+const ITERATE_KEY = Symbol('iterate')
 const targetDependencies = new WeakMap<object, DependencyMap>()
 const reactiveCache = new WeakMap<object, object>()
+const reactiveProxies = new WeakSet<object>()
 
 let activeEffect: ReactiveEffect | undefined
 
 class ReactiveEffect<T = unknown> {
   readonly dependencies = new Set<Dependency>()
   private readonly fn: () => T
+  private readonly scheduledRun = () => {
+    if (this.isActive) {
+      this.run()
+    }
+  }
   private readonly scheduler: ReactiveEffectScheduler | undefined
+  private isActive = true
   private isRunning = false
 
   constructor(fn: () => T, scheduler?: ReactiveEffectScheduler) {
@@ -32,7 +46,7 @@ class ReactiveEffect<T = unknown> {
   }
 
   run(): T {
-    if (this.isRunning) {
+    if (!this.isActive || this.isRunning) {
       return this.fn()
     }
 
@@ -50,12 +64,25 @@ class ReactiveEffect<T = unknown> {
   }
 
   schedule(): void {
+    if (!this.isActive) {
+      return
+    }
+
     if (this.scheduler === undefined) {
       this.run()
       return
     }
 
-    this.scheduler()
+    this.scheduler(this.scheduledRun)
+  }
+
+  stop(): void {
+    if (!this.isActive) {
+      return
+    }
+
+    this.isActive = false
+    this.cleanup()
   }
 
   private cleanup(): void {
@@ -67,18 +94,34 @@ class ReactiveEffect<T = unknown> {
   }
 }
 
+function effect(fn: () => void, options: EffectOptions = {}): StopEffect {
+  const reactiveEffect = new ReactiveEffect(fn, options.scheduler)
+
+  try {
+    reactiveEffect.run()
+  } catch (error) {
+    reactiveEffect.stop()
+    throw error
+  }
+
+  return () => reactiveEffect.stop()
+}
+
 function ref<T>(initialValue: T): Ref<T> {
+  let currentValue = toReactive(initialValue)
   const box = {
     get value(): T {
       track(box, 'value')
-      return initialValue
+      return currentValue
     },
     set value(nextValue: T) {
-      if (Object.is(initialValue, nextValue)) {
+      const nextReactiveValue = toReactive(nextValue)
+
+      if (Object.is(currentValue, nextReactiveValue)) {
         return
       }
 
-      initialValue = nextValue
+      currentValue = nextReactiveValue
       trigger(box, 'value')
     },
   }
@@ -87,6 +130,10 @@ function ref<T>(initialValue: T): Ref<T> {
 }
 
 function reactive<T extends object>(initialValue: T): T {
+  if (reactiveProxies.has(initialValue)) {
+    return initialValue
+  }
+
   const cached = reactiveCache.get(initialValue)
 
   if (cached !== undefined) {
@@ -99,14 +146,25 @@ function reactive<T extends object>(initialValue: T): T {
 
       track(target, key)
 
-      return value
+      return isObject(value) ? reactive(value) : value
     },
     set(target, key, value, receiver) {
+      const hadKey = Object.hasOwn(target, key)
       const previousValue = Reflect.get(target, key, receiver)
       const didSet = Reflect.set(target, key, value, receiver)
 
-      if (didSet && !Object.is(previousValue, value)) {
-        trigger(target, key)
+      if (!didSet || Object.is(previousValue, value)) {
+        return didSet
+      }
+
+      trigger(target, key)
+
+      if (!hadKey) {
+        trigger(target, ITERATE_KEY)
+
+        if (Array.isArray(target) && isArrayIndex(key)) {
+          trigger(target, 'length')
+        }
       }
 
       return didSet
@@ -117,13 +175,19 @@ function reactive<T extends object>(initialValue: T): T {
 
       if (hadKey && didDelete) {
         trigger(target, key)
+        trigger(target, ITERATE_KEY)
       }
 
       return didDelete
     },
+    ownKeys(target) {
+      track(target, ITERATE_KEY)
+      return Reflect.ownKeys(target)
+    },
   })
 
   reactiveCache.set(initialValue, proxy)
+  reactiveProxies.add(proxy)
 
   return proxy
 }
@@ -137,7 +201,7 @@ function computed<T>(getter: () => T): ComputedRef<T> {
       track(box, 'value')
 
       if (isDirty) {
-        cachedValue = effect.run()
+        cachedValue = computedEffect.run()
         isDirty = false
       }
 
@@ -145,7 +209,7 @@ function computed<T>(getter: () => T): ComputedRef<T> {
     },
   }
 
-  const effect = new ReactiveEffect(getter, () => {
+  const computedEffect = new ReactiveEffect(getter, () => {
     if (isDirty) {
       return
     }
@@ -198,10 +262,22 @@ function trigger(target: object, key: PropertyKey): void {
     return
   }
 
-  for (const effect of [...dependency]) {
-    effect.schedule()
+  for (const reactiveEffect of [...dependency]) {
+    reactiveEffect.schedule()
   }
 }
 
-export { computed, reactive, readOnly, ref }
-export type { ComputedRef, Ref }
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null
+}
+
+function toReactive<T>(value: T): T {
+  return isObject(value) ? reactive(value) : value
+}
+
+function isArrayIndex(key: PropertyKey): boolean {
+  return typeof key === 'string' && String(Number(key)) === key && Number(key) >= 0
+}
+
+export { computed, effect, reactive, readOnly, ref }
+export type { ComputedRef, EffectOptions, ReadOnlyRef, Ref, StopEffect }

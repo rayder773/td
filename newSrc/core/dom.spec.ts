@@ -11,12 +11,14 @@ describe('DOM DSL', () => {
       type: 'html',
       target: 'body',
       roots: [first],
+      windowEvents: [],
     })
     expect(html(first, title('Tower Defence'), second)).toEqual({
       type: 'html',
       target: 'body',
       title: 'Tower Defence',
       roots: [first, second],
+      windowEvents: [],
     })
   })
 
@@ -32,11 +34,13 @@ describe('DOM DSL', () => {
       type: 'block',
       children: [label, action, child],
       events: [click],
+      windowEvents: [],
     })
     expect(action).toEqual({
       type: 'button',
       label: 'Build',
       events: [click],
+      windowEvents: [],
     })
     expect(click.handler).toBe(handler)
   })
@@ -52,29 +56,23 @@ describe('DOM DSL', () => {
     })
   })
 
-  it('creates keyed repeat snapshots for future reconciliation', () => {
+  it('creates keyed repeat descriptions for reconciliation', () => {
     const items = [
       { id: 10, name: 'Archer' },
       { id: 20, name: 'Mage' },
     ]
-    const nodes = items.map((item) => block(text(item.name)))
-    const snapshot = repeat(
-      items,
-      (item) => item.id,
-      (_item, index) => nodes[index] as (typeof nodes)[number],
-    )
+    const keySelector = (item: (typeof items)[number]) => item.id
+    const renderItem = (item: (typeof items)[number]) => block(text(item.name))
+    const description = repeat(items, keySelector, renderItem)
 
-    expect(snapshot).toEqual({
+    expect(description).toEqual({
       type: 'repeat',
       items,
-      entries: [
-        { key: 10, item: items[0], node: nodes[0] },
-        { key: 20, item: items[1], node: nodes[1] },
-      ],
+      keySelector,
+      renderItem,
+      windowEvents: [],
     })
-    expect(snapshot.items).toBe(items)
-    expect(snapshot.entries[0]?.item).toBe(items[0])
-    expect(snapshot.entries[0]?.node).toBe(nodes[0])
+    expect(description.items).toBe(items)
   })
 
   it('rejects duplicate repeat keys', () => {
@@ -102,6 +100,7 @@ describe('DOM DSL', () => {
       type: 'block',
       children: [drawing],
       events: [],
+      windowEvents: [],
     })
   })
 })

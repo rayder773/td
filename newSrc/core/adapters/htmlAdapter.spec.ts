@@ -1,0 +1,230 @@
+// @vitest-environment happy-dom
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { block, button, html, on, onWindow, repeat, text, title } from '../dom'
+import { canvas } from '../draw-dsl'
+import { computed, reactive, ref } from '../reactivity'
+import { mountHtml } from './htmlAdapter'
+
+describe('HTML adapter', () => {
+  beforeEach(() => {
+    document.body.replaceChildren()
+    document.title = ''
+  })
+
+  it('mounts static DSL nodes and disposes only its own roots', () => {
+    const existing = document.createElement('aside')
+    document.body.append(existing)
+    const dispose = mountHtml(
+      html(title('Tower Defence'), block(text('Status'), button(7), canvas())),
+    )
+
+    const root = document.body.querySelector('div')
+
+    expect(document.title).toBe('Tower Defence')
+    expect(root?.childNodes[0]?.textContent).toBe('Status')
+    expect(root?.querySelector('button')?.textContent).toBe('7')
+    expect(root?.querySelector('canvas')).not.toBeNull()
+
+    dispose()
+
+    expect([...document.body.children]).toEqual([existing])
+    expect(document.title).toBe('')
+  })
+
+  it('updates text, button labels, and title synchronously', () => {
+    const count = ref(1)
+    const enabled = computed(() => count.value > 1)
+    const dispose = mountHtml(
+      html(title(computed(() => `Count ${count.value}`)), block(text(count), button(enabled))),
+    )
+
+    count.value = 2
+
+    expect(document.title).toBe('Count 2')
+    expect(document.body.querySelector('div')?.childNodes[0]?.textContent).toBe('2')
+    expect(document.body.querySelector('button')?.textContent).toBe('true')
+
+    dispose()
+    count.value = 3
+
+    expect(document.body.textContent).toBe('')
+    expect(document.title).toBe('')
+  })
+
+  it('binds DOM and window events and removes them during disposal', () => {
+    const onClick = vi.fn()
+    const onResize = vi.fn()
+    const dispose = mountHtml(
+      html(block(button('Build', on('click', onClick), onWindow('resize', onResize)))),
+    )
+    const element = document.body.querySelector('button')
+
+    element?.dispatchEvent(new MouseEvent('click'))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onResize).toHaveBeenCalledTimes(1)
+
+    dispose()
+    element?.dispatchEvent(new MouseEvent('click'))
+    window.dispatchEvent(new Event('resize'))
+
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onResize).toHaveBeenCalledTimes(1)
+  })
+
+  it('owns window events attached to every DOM DSL node type', () => {
+    const handlers = Array.from({ length: 5 }, () => vi.fn())
+    const dispose = mountHtml(
+      html(
+        onWindow('resize', handlers[0] as () => void),
+        block(
+          text('Status', onWindow('resize', handlers[2] as () => void)),
+          button('Build', onWindow('resize', handlers[3] as () => void)),
+          repeat(
+            [],
+            (_item: never) => 0,
+            () => block(),
+            onWindow('resize', handlers[4] as () => void),
+          ),
+          onWindow('resize', handlers[1] as () => void),
+        ),
+      ),
+    )
+
+    window.dispatchEvent(new Event('resize'))
+
+    expect(handlers.map((handler) => handler.mock.calls.length)).toEqual([1, 1, 1, 1, 1])
+
+    dispose()
+    window.dispatchEvent(new Event('resize'))
+
+    expect(handlers.map((handler) => handler.mock.calls.length)).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it('reconciles keyed repeat entries and preserves existing DOM identity', async () => {
+    const items = ref([
+      { id: 1, label: 'Archer' },
+      { id: 2, label: 'Mage' },
+    ])
+    const dispose = mountHtml(
+      html(
+        block(
+          repeat(
+            items,
+            (item) => item.id,
+            (item) => block(text(item.label)),
+          ),
+        ),
+      ),
+    )
+    const root = document.body.querySelector('div')
+    const initialEntries = root?.querySelectorAll(':scope > div')
+    const archer = initialEntries?.[0]
+    const mage = initialEntries?.[1]
+
+    items.value = [
+      { id: 2, label: 'Wizard' },
+      { id: 3, label: 'Knight' },
+      { id: 1, label: 'Archer' },
+    ]
+
+    await flushStructuralChanges()
+
+    const entries = root?.querySelectorAll(':scope > div')
+
+    expect(entries).toHaveLength(3)
+    expect(entries?.[0]).toBe(mage)
+    expect(entries?.[0]?.textContent).toBe('Wizard')
+    expect(entries?.[1]?.textContent).toBe('Knight')
+    expect(entries?.[2]).toBe(archer)
+
+    items.value.splice(0, 2)
+    await flushStructuralChanges()
+
+    expect([...(root?.querySelectorAll(':scope > div') ?? [])]).toEqual([archer])
+    dispose()
+  })
+
+  it('tracks direct reactive array mutations and batches structural reconciliation', async () => {
+    const items = reactive([{ id: 1, label: 'One' }])
+    let renders = 0
+    const dispose = mountHtml(
+      html(
+        block(
+          repeat(
+            items,
+            (item) => item.id,
+            (item) => {
+              renders += 1
+              return block(text(item.label))
+            },
+          ),
+        ),
+      ),
+    )
+
+    items.push({ id: 2, label: 'Two' })
+    items.push({ id: 3, label: 'Three' })
+
+    expect(document.body.querySelectorAll('div > div')).toHaveLength(1)
+    await flushStructuralChanges()
+
+    expect(document.body.querySelectorAll('div > div')).toHaveLength(3)
+    expect(renders).toBe(4)
+    dispose()
+  })
+
+  it('cleans up removed repeat effects and window events', async () => {
+    const label = ref('First')
+    const items = ref([{ id: 1 }])
+    const onResize = vi.fn()
+    const dispose = mountHtml(
+      html(
+        block(
+          repeat(
+            items,
+            (item) => item.id,
+            () => block(text(label), onWindow('resize', onResize)),
+          ),
+        ),
+      ),
+    )
+
+    const removedText = document.body.querySelector('div > div')?.firstChild
+    items.value = []
+    await flushStructuralChanges()
+    label.value = 'Changed'
+    window.dispatchEvent(new Event('resize'))
+
+    expect(removedText?.textContent).toBe('First')
+    expect(onResize).not.toHaveBeenCalled()
+    dispose()
+  })
+
+  it('rejects duplicate reactive repeat keys before changing the DOM', () => {
+    const items = ref([{ id: 1 }, { id: 1 }])
+
+    expect(() =>
+      mountHtml(
+        html(
+          block(
+            repeat(
+              items,
+              (item) => item.id,
+              () => block(),
+            ),
+          ),
+        ),
+      ),
+    ).toThrowError('repeat() received duplicate key: 1')
+
+    expect(document.body.querySelectorAll('div > div')).toHaveLength(0)
+    expect(document.body.childNodes).toHaveLength(0)
+  })
+})
+
+async function flushStructuralChanges(): Promise<void> {
+  await Promise.resolve()
+}
