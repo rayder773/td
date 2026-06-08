@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { circle, group, layer, line, list, on, rect, text } from './draw-dsl'
+import { canvas, circle, group, layer, line, list, on, rect, text } from './draw-dsl'
 import type { DrawNode } from './draw-dsl'
 
 describe('draw DSL', () => {
+  it('creates canvas scene roots', () => {
+    const first = layer('world')
+    const second = layer('overlay')
+
+    expect(canvas()).toEqual({ type: 'canvas', scene: [] })
+    expect(canvas(first, second)).toEqual({
+      type: 'canvas',
+      scene: [first, second],
+    })
+  })
+
   it('creates events', () => {
     const handler = () => undefined
     const event = on('pointerdown', handler)

@@ -97,6 +97,11 @@ export type DrawTextShape = DrawPoint &
     value: string
   }
 
+export type DrawCanvasNode = {
+  type: 'canvas'
+  scene: DrawNode[]
+}
+
 export interface DrawLayerNode<TData = unknown> extends DrawLayerOptions<TData> {
   type: 'layer'
   key: string
@@ -144,6 +149,13 @@ export type DrawNode<TData = unknown> =
   | DrawCircleNode<TData>
   | DrawLineNode<TData>
   | DrawTextNode<TData>
+
+export function canvas(...scene: DrawNode[]): DrawCanvasNode {
+  return {
+    type: 'canvas',
+    scene,
+  }
+}
 
 export function layer(
   key: string,
