@@ -419,6 +419,49 @@ describe('Canvas adapter', () => {
     expect(secondHandler).toHaveBeenCalledOnce()
   })
 
+  it('forwards contextmenu events so handlers can prevent the browser menu', async () => {
+    type ContextMenuContext = {
+      key: string
+      point: { x: number; y: number }
+      nativeEvent: { preventDefault(): void }
+    }
+    const handler = vi.fn((context?: ContextMenuContext) => {
+      context?.nativeEvent.preventDefault()
+    })
+    const onContextMenu = on as unknown as (
+      event: 'contextmenu',
+      handler: (context?: ContextMenuContext) => void,
+    ) => ReturnType<typeof on>
+    const mounted = await mountCanvasAdapter(
+      document.createElement('canvas'),
+      mountCanvas(
+        canvas(
+          rect(
+            'placement-area',
+            { x: 0, y: 0, width: 100, height: 100 },
+            onContextMenu('contextmenu', handler),
+          ),
+        ),
+      ),
+    )
+    const display = pixi.Application.instances[0]?.stage.children[0]
+    const preventDefault = vi.fn()
+
+    display?.emit('contextmenu', {
+      global: { x: 12, y: 34 },
+      nativeEvent: { preventDefault },
+    })
+
+    expect(handler).toHaveBeenCalledWith({
+      key: 'placement-area',
+      point: { x: 12, y: 34 },
+      nativeEvent: { preventDefault },
+    })
+    expect(preventDefault).toHaveBeenCalledOnce()
+
+    mounted.dispose()
+  })
+
   it('updates reactive dimensions and stops all effects after disposal', async () => {
     const width = ref(100)
     const height = ref(50)

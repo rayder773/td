@@ -160,6 +160,72 @@ describe('AppShell', () => {
 
     await expect(shell.start()).rejects.toThrow('mount failed')
   })
+
+  it('composes the BuildPlacement canvas layer and bottom building panel', async () => {
+    setViewportSize(100, 80)
+    core.mountHtml.mockImplementationOnce(async () => vi.fn())
+    const shell = AppShell() as ReturnType<typeof AppShell> & {
+      buildPlacement: {
+        getView(): {
+          drawPlacement: DrawLayerNode
+          htmlBuildingList: HtmlNode['roots'][number]
+        }
+      }
+    }
+
+    await shell.start()
+
+    const view = shell.getView()
+    const drawing = getDrawing(view)
+    const cameraGroup = drawing.scene[0] as DrawGroupNode
+    const placement = shell.buildPlacement.getView()
+
+    expect(cameraGroup.children).toContain(placement.drawPlacement)
+    expect(view.roots[0]?.children).toContain(placement.htmlBuildingList)
+
+    shell.stop()
+  })
+
+  it('routes tile clicks to World only while no building is selected', async () => {
+    setViewportSize(100, 80)
+    core.mountHtml.mockImplementationOnce(async () => vi.fn())
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const shell = AppShell() as ReturnType<typeof AppShell> & {
+      buildPlacement: {
+        getView(): {
+          drawPlacement: DrawLayerNode & {
+            events: Array<{
+              event: string
+              handler: (context: { point: { x: number; y: number } }) => void
+            }>
+          }
+          htmlBuildingList: HtmlNode['roots'][number]
+        }
+      }
+    }
+
+    await shell.start()
+
+    const worldLayer = shell.world.getView() as DrawLayerNode
+    const firstChunk = worldLayer.children[0] as DrawGroupNode
+    const firstTile = firstChunk.children[0] as DrawRectNode
+    firstTile.events[0]?.handler()
+
+    expect(log).toHaveBeenCalledWith('World tile clicked', expect.anything())
+
+    const placement = shell.buildPlacement.getView()
+    const firstBuildingButton = findFirstButton(placement.htmlBuildingList)
+    firstBuildingButton.events[0]?.handler(new MouseEvent('click'))
+    const placementClick = shell.buildPlacement
+      .getView()
+      .drawPlacement.events.find((event) => event.event === 'click')
+
+    placementClick?.handler({ point: { x: 16, y: 16 } })
+
+    expect(log).toHaveBeenCalledWith('Building placed', expect.anything())
+
+    shell.stop()
+  })
 })
 
 function resolveSource<T>(source: T | Readonly<{ value: T }> | (() => T)): T {
@@ -205,4 +271,18 @@ function dispatchWindowEvent<K extends keyof WindowEventMap>(
       descriptor.handler(event)
     }
   }
+}
+
+function findFirstButton(root: HtmlNode['roots'][number]) {
+  for (const child of root.children) {
+    if (child.type === 'button') {
+      return child
+    }
+
+    if (child.type === 'block') {
+      return findFirstButton(child)
+    }
+  }
+
+  throw new Error('BuildPlacement building button was not found')
 }

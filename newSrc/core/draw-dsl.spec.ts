@@ -17,8 +17,15 @@ describe('draw DSL', () => {
   it('creates events', () => {
     const handler = () => undefined
     const event = on('pointerdown', handler)
+    const contextMenu = (
+      on as unknown as (
+        event: 'contextmenu',
+        handler: () => void,
+      ) => ReturnType<typeof on>
+    )('contextmenu', handler)
 
     expect(event).toEqual({ type: 'event', event: 'pointerdown', handler })
+    expect(contextMenu).toEqual({ type: 'event', event: 'contextmenu', handler })
   })
 
   it('creates layers with children and options', () => {
