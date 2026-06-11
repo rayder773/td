@@ -1,7 +1,18 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { block, button, html, mountCanvas, on, onWindow, repeat, text, title } from '../dom'
+import {
+  block,
+  button,
+  className,
+  html,
+  mountCanvas,
+  on,
+  onWindow,
+  repeat,
+  text,
+  title,
+} from '../dom'
 import { canvas, rect } from '../draw-dsl'
 import { computed, reactive, ref } from '../reactivity'
 import { mountCanvasAdapter } from './canvasAdapter'
@@ -77,6 +88,19 @@ describe('HTML adapter', () => {
     expect(document.title).toBe('')
   })
 
+  it('applies reactive block class names', async () => {
+    const currentClass = ref('app-shell')
+    const dispose = await mountHtml(html(block(className(currentClass))))
+    const root = document.body.querySelector('div')
+
+    expect(root?.className).toBe('app-shell')
+
+    currentClass.value = 'app-shell app-shell--paused'
+
+    expect(root?.className).toBe('app-shell app-shell--paused')
+    dispose()
+  })
+
   it('binds DOM and window events and removes them during disposal', async () => {
     const onClick = vi.fn()
     const onResize = vi.fn()
@@ -97,6 +121,20 @@ describe('HTML adapter', () => {
 
     expect(onClick).toHaveBeenCalledTimes(1)
     expect(onResize).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes window event listener options to registration and cleanup', async () => {
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+    const removeEventListener = vi.spyOn(window, 'removeEventListener')
+    const onWheel = vi.fn()
+    const options = { passive: false }
+    const dispose = await mountHtml(html(onWindow('wheel', onWheel, options), block()))
+
+    expect(addEventListener).toHaveBeenCalledWith('wheel', onWheel, options)
+
+    dispose()
+
+    expect(removeEventListener).toHaveBeenCalledWith('wheel', onWheel, options)
   })
 
   it('owns window events attached to every DOM DSL node type', async () => {

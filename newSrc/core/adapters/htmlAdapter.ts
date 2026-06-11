@@ -114,6 +114,7 @@ async function mountBlock(
 
   let currentNode = node
   let children: MountedNode[] = []
+  let stopClassName: DisposeHtml = () => undefined
   let disposeEvents: DisposeHtml = () => undefined
   let disposeWindowEvents: DisposeHtml = () => undefined
   let isDisposed = false
@@ -129,8 +130,10 @@ async function mountBlock(
 
       const nextNode = nextChild
       currentNode = nextNode
+      stopClassName()
       disposeEvents()
       disposeWindowEvents()
+      stopClassName = bindClassName(element, nextNode.className)
       disposeEvents = bindEvents(element, nextNode.events)
       disposeWindowEvents = bindEvents(window, nextNode.windowEvents)
       children = await reconcileChildren(element, children, nextNode.children)
@@ -141,6 +144,7 @@ async function mountBlock(
       }
 
       isDisposed = true
+      stopClassName()
       disposeEvents()
       disposeWindowEvents()
 
@@ -153,6 +157,8 @@ async function mountBlock(
   }
 
   try {
+    stopClassName = bindClassName(element, node.className)
+
     for (const child of node.children) {
       children.push(await mountChild(child, element, null))
     }
@@ -470,6 +476,17 @@ async function reconcileChildren(
   return nextMounted
 }
 
+function bindClassName(element: HTMLElement, source: DomValue<string> | undefined): DisposeHtml {
+  if (source === undefined) {
+    element.removeAttribute('class')
+    return () => undefined
+  }
+
+  return bindValue(source, (value) => {
+    element.className = value
+  })
+}
+
 function bindValue<T>(
   source: DomValue<T>,
   apply: (value: T) => void,
@@ -493,6 +510,7 @@ function bindEvents(
     target.addEventListener(
       descriptor.event,
       descriptor.handler as EventListenerOrEventListenerObject,
+      descriptor.type === 'windowEvent' ? descriptor.options : undefined,
     )
   }
 
@@ -501,6 +519,7 @@ function bindEvents(
       target.removeEventListener(
         descriptor.event,
         descriptor.handler as EventListenerOrEventListenerObject,
+        descriptor.type === 'windowEvent' ? descriptor.options : undefined,
       )
     }
   }

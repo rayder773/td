@@ -3,6 +3,7 @@ import { createNoise2D } from 'simplex-noise'
 import {
   clamp01,
   computed,
+  Feature,
   group,
   layer,
   list,
@@ -12,15 +13,18 @@ import {
   rect,
   ref,
 } from '../../core'
-import { chunkSize, terrainGenerationConfig, tileSize } from './definitions'
-import type { DrawNode } from '../../core'
+import { defaultWorldConfig } from './definitions'
+import type { DrawNode, FeatureModel } from '../../core'
 import type {
   ChunkTile,
   GeneratedWorldChunk,
   TerrainGenerationConfig,
   TerrainNoiseLayerConfig,
   TerrainType,
+  WorldConfig,
 } from './definitions'
+
+export type { WorldConfig } from './definitions'
 
 export function World(): WorldModel {
   const deps = ref<WorldDeps>(createDefaultDeps())
@@ -33,32 +37,38 @@ export function World(): WorldModel {
   const actions = Actions(state, deps, utils)
   const handlers = Handlers(actions)
   const view = computed<WorldView>(() => {
+    const bounds = utils.getWorldBounds()
+
     return layer(
       'world',
       list(state.chunks, (chunk) =>
         group(
           chunk.key,
           chunk,
-          list(chunk.tiles, (object) =>
-            rect(
-              `${object.x}:${object.y}`,
-              object,
-              {
-                x: object.x * tileSize,
-                y: object.y * tileSize,
-                width: tileSize,
-                height: tileSize,
-                fill: terrainColors[object.terrain],
-              },
-              on('click', () => handlers.onGeneratedWorldObjectClick(object)),
+          list(
+            chunk.tiles.filter(
+              (object) => object.x < bounds.widthTiles && object.y < bounds.heightTiles,
             ),
+            (object) =>
+              rect(
+                `${object.x}:${object.y}`,
+                object,
+                {
+                  x: object.x * deps.value.tileSize,
+                  y: object.y * deps.value.tileSize,
+                  width: deps.value.tileSize,
+                  height: deps.value.tileSize,
+                  fill: terrainColors[object.terrain],
+                },
+                on('click', () => handlers.onGeneratedWorldObjectClick(object)),
+              ),
           ),
         ),
       ),
     )
   })
 
-  return Model(state, utils, actions, view)
+  return Model(deps, state, utils, actions, view)
 }
 
 function Utils(state: WorldState, deps: { value: WorldDeps }) {
@@ -107,11 +117,17 @@ function Utils(state: WorldState, deps: { value: WorldDeps }) {
     },
     // Переводит размеры мира из тайлов в пиксели для внешних фич, например камеры.
     getWorldPixelSize(): WorldPixelSize {
-      const bounds = this.getWorldBounds()
+      const currentDeps = deps.value
+      const widthTiles = Math.ceil(
+        (currentDeps.viewport.width + currentDeps.gap * 2) / currentDeps.tileSize,
+      )
+      const heightTiles = Math.ceil(
+        (currentDeps.viewport.height + currentDeps.gap * 2) / currentDeps.tileSize,
+      )
 
       return {
-        width: bounds.widthTiles * deps.value.tileSize,
-        height: bounds.heightTiles * deps.value.tileSize,
+        width: widthTiles * currentDeps.tileSize,
+        height: heightTiles * currentDeps.tileSize,
       }
     },
     // Вычисляет фактические границы мира из текущего viewport, tileSize и gap.
@@ -261,31 +277,31 @@ function Utils(state: WorldState, deps: { value: WorldDeps }) {
 }
 
 function Actions(state: WorldState, deps: { value: WorldDeps }, utils: ReturnType<typeof Utils>) {
+  function bootstrapWorld(): string {
+    const currentDeps = deps.value
+    const seed = utils.resolveSeed(state.seed || currentDeps.seed)
+
+    state.seed = seed
+
+    const bounds = utils.getWorldBounds()
+    const missingChunks = utils.createMissingChunksForBounds(bounds, currentDeps.chunkSize)
+
+    if (missingChunks.length !== 0) {
+      state.chunks = [...state.chunks, ...missingChunks]
+    }
+
+    return seed
+  }
+
   return {
-    // Обновляет зависимости фичи после инициализации, сохраняя дефолты для не переданных полей.
-    setDeps(nextDeps: Partial<WorldDeps>): void {
+    // Инициализирует мир: резолвит seed, считает bounds и добавляет недостающие чанки.
+    bootstrapWorld,
+    resizeWorld(viewport: WorldViewport): void {
       deps.value = {
         ...deps.value,
-        ...nextDeps,
+        viewport,
       }
-    },
-    // Инициализирует мир: резолвит seed, считает bounds и добавляет недостающие чанки.
-    bootstrapWorld(): string {
-      const currentDeps = deps.value
-      const seed = utils.resolveSeed(state.seed || currentDeps.seed)
-
-      state.seed = seed
-
-      const bounds = utils.getWorldBounds()
-      const missingChunks = utils.createMissingChunksForBounds(bounds, currentDeps.chunkSize)
-
-      if (missingChunks.length === 0) {
-        return seed
-      }
-
-      state.chunks = [...state.chunks, ...missingChunks]
-
-      return seed
+      bootstrapWorld()
     },
     // Фиксирует клик по сгенерированному объекту мира и вызывает внешний callback из deps.
     handleGeneratedWorldObjectClick(object: ChunkTile): void {
@@ -310,42 +326,42 @@ function Handlers(actions: ReturnType<typeof Actions>) {
 }
 
 function Model(
+  deps: { value: WorldDeps },
   state: WorldState,
   utils: ReturnType<typeof Utils>,
   actions: ReturnType<typeof Actions>,
   view: { value: WorldView },
 ): WorldModel {
-  return {
-    setDeps: actions.setDeps,
+  return Feature({
+    deps,
+    view,
     start: actions.bootstrapWorld,
-    bootstrap: actions.bootstrapWorld,
-    getState: () => readOnly(state),
-    getView: () => readOnly(view.value),
-    getWorldSize: utils.getWorldPixelSize,
-  }
+    model: {
+      bootstrap: actions.bootstrapWorld,
+      resize: actions.resizeWorld,
+      getState: () => readOnly(state),
+      getWorldSize: utils.getWorldPixelSize,
+      getDefaultConfig: () => defaultWorldConfig,
+    },
+  })
 }
 
 function createDefaultDeps(): WorldDeps {
   return {
     viewport: { width: 0, height: 0 },
-    gap: 0,
-    tileSize,
-    chunkSize,
-    terrainGenerationConfig,
-    seed: '',
+    ...defaultWorldConfig,
   }
 }
 
-type WorldModel = {
-  setDeps: (deps: Partial<WorldDeps>) => void
-  start: () => string
+export type WorldModel = FeatureModel<WorldDeps, WorldView, string> & {
   bootstrap: () => string
+  resize: (viewport: WorldViewport) => void
   getState: () => WorldState
-  getView: () => WorldView
   getWorldSize: () => WorldPixelSize
+  getDefaultConfig: () => WorldConfig
 }
 
-type WorldDeps = {
+export type WorldDeps = {
   viewport: WorldViewport
   gap: number
   tileSize: number
@@ -355,7 +371,7 @@ type WorldDeps = {
   onGeneratedWorldObjectClick?: (payload: GeneratedWorldObjectClickPayload) => void
 }
 
-type WorldState = {
+export type WorldState = {
   chunks: GeneratedWorldChunk[]
   seed: string
 }
@@ -365,12 +381,12 @@ type WorldBounds = {
   heightTiles: number
 }
 
-type WorldViewport = {
+export type WorldViewport = {
   width: number
   height: number
 }
 
-type WorldPixelSize = {
+export type WorldPixelSize = {
   width: number
   height: number
 }
@@ -387,14 +403,14 @@ type TerrainMetrics = {
   pathDistance: number
 }
 
-type GeneratedWorldObjectClickPayload = {
+export type GeneratedWorldObjectClickPayload = {
   object: ChunkTile
   tileX: number
   tileY: number
   terrain: TerrainType
 }
 
-type WorldView = DrawNode
+export type WorldView = DrawNode
 
 const terrainColors: Record<TerrainType, string> = {
   water: '#2563eb',

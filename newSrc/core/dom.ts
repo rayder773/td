@@ -15,6 +15,7 @@ export type WindowEventDescriptor = {
   type: 'windowEvent'
   event: keyof WindowEventMap
   handler: (event: WindowEventMap[keyof WindowEventMap]) => void
+  options?: AddEventListenerOptions
 }
 
 export type TextNode = {
@@ -55,9 +56,15 @@ export type BlockChild = TextNode | ButtonNode | BlockNode | RepeatNode | Canvas
 
 export type BlockNode = {
   type: 'block'
+  className?: DomValue<string>
   children: BlockChild[]
   events: DomEvent[]
   windowEvents: WindowEventDescriptor[]
+}
+
+export type ClassNameDirective = {
+  type: 'className'
+  value: DomValue<string>
 }
 
 export type TitleDirective = {
@@ -74,6 +81,7 @@ export type HtmlNode = {
 }
 
 type NodeEvent = DomEvent | WindowEventDescriptor
+type BlockEntry = BlockChild | NodeEvent | ClassNameDirective
 
 export function html(
   ...entries: Array<TitleDirective | BlockNode | WindowEventDescriptor>
@@ -98,14 +106,28 @@ export function title(content: DomValue<DomPrimitive>): TitleDirective {
   }
 }
 
-export function block(...entries: Array<BlockChild | NodeEvent>): BlockNode {
+export function block(...entries: BlockEntry[]): BlockNode {
+  const classNameDirective = entries.find(
+    (entry): entry is ClassNameDirective => entry.type === 'className',
+  )
+
   return {
     type: 'block',
-    children: entries.filter((entry): entry is BlockChild => !isNodeEvent(entry)),
+    ...(classNameDirective === undefined ? {} : { className: classNameDirective.value }),
+    children: entries.filter(
+      (entry): entry is BlockChild => !isNodeEvent(entry) && entry.type !== 'className',
+    ),
     events: entries.filter((entry): entry is DomEvent => entry.type === 'event'),
     windowEvents: entries.filter(
       (entry): entry is WindowEventDescriptor => entry.type === 'windowEvent',
     ),
+  }
+}
+
+export function className(value: DomValue<string>): ClassNameDirective {
+  return {
+    type: 'className',
+    value,
   }
 }
 
@@ -175,15 +197,17 @@ export function repeat<TItem>(
 export function onWindow<K extends keyof WindowEventMap>(
   event: K,
   handler: (event: WindowEventMap[K]) => void,
+  options?: AddEventListenerOptions,
 ): WindowEventDescriptor {
   return {
     type: 'windowEvent',
     event,
     handler: handler as WindowEventDescriptor['handler'],
+    ...(options === undefined ? {} : { options }),
   }
 }
 
-function isNodeEvent(entry: BlockChild | NodeEvent): entry is NodeEvent {
+function isNodeEvent(entry: BlockEntry): entry is NodeEvent {
   return entry.type === 'event' || entry.type === 'windowEvent'
 }
 

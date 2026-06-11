@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { block, button, html, mountCanvas, on, onWindow, repeat, text, title } from './dom'
+import {
+  block,
+  button,
+  className,
+  html,
+  mountCanvas,
+  on,
+  onWindow,
+  repeat,
+  text,
+  title,
+} from './dom'
 import { canvas, layer, rect } from './draw-dsl'
 
 describe('DOM DSL', () => {
@@ -45,15 +56,27 @@ describe('DOM DSL', () => {
     expect(click.handler).toBe(handler)
   })
 
+  it('creates blocks with declarative class names', () => {
+    expect(block(className('app-shell'), text('Map'))).toEqual({
+      type: 'block',
+      className: 'app-shell',
+      children: [text('Map')],
+      events: [],
+      windowEvents: [],
+    })
+  })
+
   it('creates typed window events', () => {
     const handler = (_event: UIEvent) => undefined
     const event = onWindow('resize', handler)
+    const wheel = onWindow('wheel', () => undefined, { passive: false })
 
     expect(event).toEqual({
       type: 'windowEvent',
       event: 'resize',
       handler,
     })
+    expect(wheel.options).toEqual({ passive: false })
   })
 
   it('creates keyed repeat descriptions for reconciliation', () => {
