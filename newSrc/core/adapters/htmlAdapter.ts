@@ -11,6 +11,7 @@ import type {
   HtmlNode,
   RepeatKey,
   RepeatNode,
+  ReactiveSource,
   TextNode,
   WindowEventDescriptor,
 } from '../dom'
@@ -36,15 +37,39 @@ const structuralJobs = new Set<() => void | Promise<void>>()
 let structuralFlushPending = false
 
 export async function mountHtml(
-  view: HtmlNode,
+  source: ReactiveSource<HtmlNode>,
   target: HTMLElement = document.body,
 ): Promise<DisposeHtml> {
+  const start = document.createComment('html:start')
+  const end = document.createComment('html:end')
+  target.append(start, end)
   const mountedRoots: MountedBlock[] = []
   let disposeWindowEvents: DisposeHtml = () => undefined
   const previousTitle = document.title
   let appliedTitle: string | undefined
-  let stopTitle: DisposeHtml | undefined
+  let stopTitle: DisposeHtml = () => undefined
+  let stopView: DisposeHtml = () => undefined
   let isDisposed = false
+  let currentView = resolveSource(source)
+  let pendingView = currentView
+
+  const bindCurrentTitle = (
+    titleSource: DomValue<DomPrimitive> | undefined,
+  ): DisposeHtml => {
+    if (titleSource === undefined) {
+      if (appliedTitle !== undefined && document.title === appliedTitle) {
+        document.title = previousTitle
+      }
+
+      appliedTitle = undefined
+      return () => undefined
+    }
+
+    return bindValue(titleSource, (value) => {
+      appliedTitle = toText(value)
+      document.title = appliedTitle
+    })
+  }
 
   const dispose = () => {
     if (isDisposed) {
@@ -52,37 +77,104 @@ export async function mountHtml(
     }
 
     isDisposed = true
-    stopTitle?.()
+    stopView()
+    stopTitle()
     disposeWindowEvents()
 
     for (const root of mountedRoots) {
       root.dispose()
     }
 
+    start.remove()
+    end.remove()
+
     if (appliedTitle !== undefined && document.title === appliedTitle) {
       document.title = previousTitle
     }
   }
 
-  try {
-    for (const root of view.roots) {
-      mountedRoots.push(await mountBlock(root, target, null))
+  const updateView = async (): Promise<void> => {
+    if (isDisposed || pendingView === currentView) {
+      return
     }
 
-    disposeWindowEvents = bindEvents(window, view.windowEvents)
-    stopTitle =
-      view.title === undefined
-        ? undefined
-        : bindValue(view.title, (value) => {
-            appliedTitle = toText(value)
-            document.title = appliedTitle
-          })
+    currentView = pendingView
+    stopTitle()
+    disposeWindowEvents()
+    stopTitle = bindCurrentTitle(currentView.title)
+    disposeWindowEvents = bindEvents(window, currentView.windowEvents)
+    const nextRoots = await reconcileRoots(target, mountedRoots, currentView.roots, end)
+
+    mountedRoots.splice(0, mountedRoots.length, ...nextRoots)
+  }
+
+  try {
+    for (const root of currentView.roots) {
+      mountedRoots.push(await mountBlock(root, target, end))
+    }
+
+    disposeWindowEvents = bindEvents(window, currentView.windowEvents)
+    stopTitle = bindCurrentTitle(currentView.title)
+    let isInitialRun = true
+    stopView = effect(() => {
+      pendingView = resolveSource(source)
+
+      if (isInitialRun) {
+        isInitialRun = false
+        return
+      }
+
+      scheduleStructuralJob(updateView)
+    })
   } catch (error) {
     dispose()
     throw error
   }
 
   return dispose
+}
+
+async function reconcileRoots(
+  parent: Node,
+  mountedRoots: MountedBlock[],
+  nextRoots: BlockNode[],
+  end: Node,
+): Promise<MountedBlock[]> {
+  const nextMounted: MountedBlock[] = []
+  const sharedLength = Math.min(mountedRoots.length, nextRoots.length)
+
+  for (let index = 0; index < sharedLength; index += 1) {
+    const mounted = mountedRoots[index]
+    const nextRoot = nextRoots[index]
+
+    if (mounted === undefined || nextRoot === undefined) {
+      continue
+    }
+
+    await mounted.update(nextRoot)
+    nextMounted.push(mounted)
+  }
+
+  for (let index = sharedLength; index < nextRoots.length; index += 1) {
+    const root = nextRoots[index]
+
+    if (root !== undefined) {
+      nextMounted.push(await mountBlock(root, parent, end))
+    }
+  }
+
+  for (let index = sharedLength; index < mountedRoots.length; index += 1) {
+    mountedRoots[index]?.dispose()
+  }
+
+  let reference = end
+
+  for (const mounted of [...nextMounted].reverse()) {
+    moveRangeBefore(parent, mounted.first, mounted.last, reference)
+    reference = mounted.first
+  }
+
+  return nextMounted
 }
 
 async function mountChild(
@@ -499,6 +591,14 @@ function bindValue<T>(
 }
 
 function resolveValue<T>(source: DomValue<T>): T {
+  return isReactiveValue(source) ? source.value : source
+}
+
+function resolveSource<T>(source: ReactiveSource<T>): T {
+  if (typeof source === 'function') {
+    return (source as () => T)()
+  }
+
   return isReactiveValue(source) ? source.value : source
 }
 

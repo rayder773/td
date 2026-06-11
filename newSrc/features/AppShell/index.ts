@@ -1,50 +1,51 @@
 import { canvas, computed, Feature, group, mountCanvas, mountHtml, ref } from '../../core'
 import { block, className, html, title } from '../../core/dom'
+import { Camera } from '../Camera'
+import { World } from '../World'
 import './styles.css'
-import type { DrawNode, FeatureModel } from '../../core'
-import type { HtmlNode, WindowEventDescriptor } from '../../core/dom'
-
-export type AppShellCamera = {
-  x: number
-  y: number
-  viewportWidth: number
-  viewportHeight: number
-}
+import type { FeatureModel } from '../../core'
+import type { HtmlNode } from '../../core/dom'
+import type { CameraModel } from '../Camera'
+import type { WorldModel } from '../World'
 
 export type AppShellDeps = {
   title: string
-  getCameraState: () => AppShellCamera
-  getCanvasNodes: () => DrawNode[]
-  getWindowEvents: () => readonly WindowEventDescriptor[]
 }
 
-export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>>
+export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> & {
+  world: WorldModel
+  camera: CameraModel
+}
 
-export function AppShell(): AppShellModel {
-  const deps = ref<AppShellDeps>(createDefaultDeps())
-
-  const drawing = computed(() => {
-    const camera = deps.value.getCameraState()
-
-    return canvas(
-      group('camera', deps.value.getCanvasNodes(), {
-        x: -camera.x,
-        y: -camera.y,
-      }),
-    )
+export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
+  const world = World()
+  const camera = Camera()
+  const deps = ref<AppShellDeps>({
+    title: 'Tower Defence',
+    ...initialDeps,
   })
+
   const view = computed<HtmlNode>(() => {
-    const camera = deps.value.getCameraState()
+    const cameraState = camera.getState()
 
     return html(
       title(deps.value.title),
-      ...deps.value.getWindowEvents(),
+      ...camera.getView(),
       block(
         className('app-shell'),
-        mountCanvas(drawing, {
-          width: () => camera.viewportWidth,
-          height: () => camera.viewportHeight,
-        }),
+        mountCanvas(
+          () =>
+            canvas(
+              group('camera', [world.getView()], {
+                x: -cameraState.x,
+                y: -cameraState.y,
+              }),
+            ),
+          {
+            width: () => cameraState.viewportWidth,
+            height: () => cameraState.viewportHeight,
+          },
+        ),
       ),
     )
   })
@@ -52,20 +53,37 @@ export function AppShell(): AppShellModel {
   return Feature({
     deps,
     view,
-    mount: () => mountHtml(view.value),
+    start: () => {
+      world.setDeps({
+        viewport: getBrowserViewportSize(),
+        onGeneratedWorldObjectClick: (payload) => {
+          console.log('World tile clicked', payload)
+        },
+      })
+      camera.setDeps({
+        getWorldSize: world.getWorldSize,
+        getViewportSize: getBrowserViewportSize,
+        onViewportResize: world.resize,
+      })
+
+      world.start()
+      camera.start()
+    },
+    stop: () => {
+      camera.stop()
+      world.stop()
+    },
+    mount: () => mountHtml(view),
+    model: {
+      world,
+      camera,
+    },
   })
 }
 
-function createDefaultDeps(): AppShellDeps {
+function getBrowserViewportSize(): { width: number; height: number } {
   return {
-    title: 'Tower Defence',
-    getCameraState: () => ({
-      x: 0,
-      y: 0,
-      viewportWidth: 0,
-      viewportHeight: 0,
-    }),
-    getCanvasNodes: () => [],
-    getWindowEvents: () => [],
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
   }
 }

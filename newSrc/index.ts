@@ -1,6 +1,6 @@
 import './style.css'
-import { createTowerDefenceApp } from './features/main'
+import { AppShell } from './features/AppShell'
 
-const app = createTowerDefenceApp()
+const app = AppShell()
 
 void app.start()

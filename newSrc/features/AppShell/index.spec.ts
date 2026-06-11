@@ -1,9 +1,17 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, it, vi } from 'vitest'
-import { layer, reactive } from '../../core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '.'
-import type { CanvasMountNode } from '../../core'
+import type {
+  CanvasMountNode,
+  DrawCanvasNode,
+  DrawGroupNode,
+  DrawLayerNode,
+  DrawRectNode,
+  ReactiveSource,
+} from '../../core'
+import type { HtmlNode } from '../../core/dom'
+import type { WindowEventDescriptor } from '../../core/dom'
 
 const core = vi.hoisted(() => ({
   mountHtml: vi.fn(),
@@ -15,42 +23,131 @@ vi.mock('../../core', async (importOriginal) => ({
 }))
 
 describe('AppShell', () => {
-  it('mounts HTML and composes canvas nodes through the camera transform', async () => {
-    const camera = reactive({
-      x: 12,
-      y: 18,
-      viewportWidth: 320,
-      viewportHeight: 200,
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('mounts HTML and composes the world through the camera transform', async () => {
+    setViewportSize(320, 200)
+    let frame: FrameRequestCallback | undefined
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frame = callback
+      return 1
     })
     const dispose = vi.fn()
-    core.mountHtml.mockResolvedValueOnce(dispose)
-    const shell = AppShell()
-
-    shell.setDeps({
+    let mountedView: ReactiveSource<HtmlNode> | undefined
+    core.mountHtml.mockImplementationOnce(async (source) => {
+      mountedView = source
+      return dispose
+    })
+    const shell = AppShell({
       title: 'Spec Defence',
-      getCameraState: () => camera,
-      getCanvasNodes: () => [layer('world')],
+    })
+    shell.world.setDeps({
+      gap: 20,
+      tileSize: 10,
+      chunkSize: 4,
+      seed: 'app-shell-spec',
     })
 
     await shell.start()
 
-    const view = shell.getView()
+    const view = resolveSource(mountedView ?? shell.getView())
     const canvasMount = view.roots[0]?.children[0] as CanvasMountNode
     const drawing = resolveSource(canvasMount.source)
 
-    expect(view.title).toBe('Spec Defence')
+    expect(resolveSource(view.title ?? '')).toBe('Spec Defence')
     expect(view.roots[0]?.className).toBe('app-shell')
     expect(drawing.scene[0]).toMatchObject({
       type: 'group',
       key: 'camera',
-      x: -12,
-      y: -18,
     })
     expect(resolveSource(canvasMount.options.width ?? 0)).toBe(320)
 
-    camera.x = 30
+    shell.setDeps({ title: 'Updated Defence' })
 
-    expect(resolveSource(canvasMount.source).scene[0]).toMatchObject({ x: -30 })
+    expect(resolveSource(resolveSource(mountedView ?? view).title ?? '')).toBe('Updated Defence')
+
+    dispatchWindowEvent(view.windowEvents, 'wheel', createWheelEvent(30, 20))
+    frame?.(0)
+
+    expect(resolveSource(canvasMount.source).scene[0]).toMatchObject({
+      x: -30,
+      y: -20,
+    })
+
+    shell.stop()
+
+    expect(dispose).toHaveBeenCalledOnce()
+  })
+
+  it('wires world, camera, resize, wheel, and tile clicks', async () => {
+    setViewportSize(100, 80)
+    let frame: FrameRequestCallback | undefined
+    let mountedView: ReactiveSource<HtmlNode> | undefined
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frame = callback
+      return 1
+    })
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const dispose = vi.fn()
+    core.mountHtml.mockImplementationOnce(async (view) => {
+      mountedView = view
+      return dispose
+    })
+    const shell = AppShell()
+    shell.world.setDeps({
+      gap: 20,
+      tileSize: 10,
+      chunkSize: 4,
+      seed: 'integration-spec',
+    })
+
+    await shell.start()
+
+    expect(shell.world.getWorldSize()).toEqual({ width: 140, height: 120 })
+    expect(shell.camera.getState()).toMatchObject({
+      viewportWidth: 100,
+      viewportHeight: 80,
+    })
+
+    dispatchWindowEvent(
+      resolveSource(mountedView)?.windowEvents ?? [],
+      'wheel',
+      createWheelEvent(999, 999),
+    )
+    frame?.(0)
+
+    expect(shell.camera.getState()).toMatchObject({ x: 40, y: 40 })
+    expect(getDrawing(resolveSource(mountedView)).scene[0]).toMatchObject({ x: -40, y: -40 })
+
+    const worldLayer = shell.world.getView() as DrawLayerNode
+    const firstChunk = worldLayer.children[0] as DrawGroupNode
+    const firstTile = firstChunk.children[0] as DrawRectNode
+    firstTile.events[0]?.handler()
+
+    expect(log).toHaveBeenCalledWith(
+      'World tile clicked',
+      expect.objectContaining({
+        tileX: 0,
+        tileY: 0,
+      }),
+    )
+
+    setViewportSize(160, 100)
+    dispatchWindowEvent(
+      resolveSource(mountedView)?.windowEvents ?? [],
+      'resize',
+      new UIEvent('resize'),
+    )
+
+    expect(shell.world.getWorldSize()).toEqual({ width: 200, height: 140 })
+    expect(shell.camera.getState()).toMatchObject({
+      x: 40,
+      y: 40,
+      viewportWidth: 160,
+      viewportHeight: 100,
+    })
 
     shell.stop()
 
@@ -75,4 +172,37 @@ function resolveSource<T>(source: T | Readonly<{ value: T }> | (() => T)): T {
   }
 
   return source
+}
+
+function getDrawing(view: HtmlNode | undefined): DrawCanvasNode {
+  const canvasMount = view?.roots[0]?.children[0] as CanvasMountNode
+
+  return resolveSource(canvasMount.source)
+}
+
+function setViewportSize(width: number, height: number): void {
+  Object.defineProperties(window, {
+    innerWidth: { configurable: true, value: width },
+    innerHeight: { configurable: true, value: height },
+  })
+}
+
+function createWheelEvent(deltaX: number, deltaY: number): WheelEvent {
+  return {
+    deltaX,
+    deltaY,
+    preventDefault: vi.fn(),
+  } as unknown as WheelEvent
+}
+
+function dispatchWindowEvent<K extends keyof WindowEventMap>(
+  descriptors: readonly WindowEventDescriptor[],
+  eventName: K,
+  event: WindowEventMap[K],
+): void {
+  for (const descriptor of descriptors) {
+    if (descriptor.event === eventName) {
+      descriptor.handler(event)
+    }
+  }
 }

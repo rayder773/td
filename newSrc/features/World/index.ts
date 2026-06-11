@@ -9,7 +9,6 @@ import {
   list,
   on,
   reactive,
-  readOnly,
   rect,
   ref,
 } from '../../core'
@@ -21,7 +20,6 @@ import type {
   TerrainGenerationConfig,
   TerrainNoiseLayerConfig,
   TerrainType,
-  WorldConfig,
 } from './definitions'
 
 export type { WorldConfig } from './definitions'
@@ -334,14 +332,13 @@ function Model(
 ): WorldModel {
   return Feature({
     deps,
+    state,
     view,
     start: actions.bootstrapWorld,
     model: {
       bootstrap: actions.bootstrapWorld,
       resize: actions.resizeWorld,
-      getState: () => readOnly(state),
       getWorldSize: utils.getWorldPixelSize,
-      getDefaultConfig: () => defaultWorldConfig,
     },
   })
 }
@@ -353,12 +350,10 @@ function createDefaultDeps(): WorldDeps {
   }
 }
 
-export type WorldModel = FeatureModel<WorldDeps, WorldView, string> & {
+export type WorldModel = FeatureModel<WorldDeps, WorldView, string, WorldState> & {
   bootstrap: () => string
   resize: (viewport: WorldViewport) => void
-  getState: () => WorldState
   getWorldSize: () => WorldPixelSize
-  getDefaultConfig: () => WorldConfig
 }
 
 export type WorldDeps = {

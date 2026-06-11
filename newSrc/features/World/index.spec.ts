@@ -5,17 +5,6 @@ import { World } from '.'
 import type { DrawGroupNode, DrawLayerNode, DrawRectNode } from '../../core'
 
 describe('World', () => {
-  it('exposes its default configuration through the model', () => {
-    const world = World()
-
-    expect(world.getDefaultConfig()).toMatchObject({
-      gap: 640,
-      seed: '',
-      tileSize: 32,
-      chunkSize: 16,
-    })
-  })
-
   it('generates viewport plus gap, exposes pixel size, and emits tile clicks', () => {
     const onClick = vi.fn()
     const world = World()

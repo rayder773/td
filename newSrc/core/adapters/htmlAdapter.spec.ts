@@ -88,6 +88,48 @@ describe('HTML adapter', () => {
     expect(document.title).toBe('')
   })
 
+  it('reconciles reactive root title, window events, and blocks', async () => {
+    const firstResize = vi.fn()
+    const secondResize = vi.fn()
+    const state = ref({
+      title: 'First',
+      showStatus: true,
+      onResize: firstResize,
+    })
+    const view = computed(() =>
+      html(
+        title(state.value.title),
+        onWindow('resize', state.value.onResize),
+        block(text('Canvas')),
+        ...(state.value.showStatus ? [block(text('Ready'))] : []),
+      ),
+    )
+    const dispose = await mountHtml(view)
+
+    expect(document.title).toBe('First')
+    expect([...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent)).toEqual(
+      ['Canvas', 'Ready'],
+    )
+
+    window.dispatchEvent(new Event('resize'))
+    state.value = {
+      title: 'Second',
+      showStatus: false,
+      onResize: secondResize,
+    }
+    await flushStructuralChanges()
+    window.dispatchEvent(new Event('resize'))
+
+    expect(document.title).toBe('Second')
+    expect([...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent)).toEqual(
+      ['Canvas'],
+    )
+    expect(firstResize).toHaveBeenCalledOnce()
+    expect(secondResize).toHaveBeenCalledOnce()
+
+    dispose()
+  })
+
   it('applies reactive block class names', async () => {
     const currentClass = ref('app-shell')
     const dispose = await mountHtml(html(block(className(currentClass))))

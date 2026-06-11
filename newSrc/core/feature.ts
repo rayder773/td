@@ -3,26 +3,40 @@ import type { Ref } from './reactivity'
 
 export type FeatureDispose = () => void
 
-export type FeatureModel<TDeps, TView, TStartResult> = {
+type FeatureStateModel<TState> = [TState] extends [never]
+  ? Record<never, never>
+  : {
+      getState: () => Readonly<TState>
+    }
+
+export type FeatureModel<TDeps, TView, TStartResult, TState = never> = {
   setDeps: (deps: Partial<TDeps>) => void
   start: () => TStartResult
   stop: () => void
   getView: () => TView
-}
+} & FeatureStateModel<TState>
 
-type FeatureOptions<TDeps, TView, TStartResult, TModel extends object> = {
+type FeatureOptions<TDeps, TView, TStartResult, TModel extends object, TState> = {
   deps: Ref<TDeps>
   view: Readonly<{ value: TView }>
+  state?: TState
   start?: () => TStartResult
   stop?: () => void
   model?: TModel
 }
 
-type MountedFeatureOptions<TDeps, TView, TStartResult, TModel extends object> = FeatureOptions<
+type MountedFeatureOptions<
   TDeps,
   TView,
   TStartResult,
-  TModel
+  TModel extends object,
+  TState,
+> = FeatureOptions<
+  TDeps,
+  TView,
+  TStartResult,
+  TModel,
+  TState
 > & {
   mount: () => FeatureDispose | Promise<FeatureDispose>
 }
@@ -32,24 +46,26 @@ export function Feature<
   TView,
   TStartResult = void,
   TModel extends object = Record<never, never>,
+  TState = never,
 >(
-  options: FeatureOptions<TDeps, TView, TStartResult, TModel>,
-): FeatureModel<TDeps, TView, TStartResult> & TModel
+  options: FeatureOptions<TDeps, TView, TStartResult, TModel, TState>,
+): FeatureModel<TDeps, TView, TStartResult, TState> & TModel
 export function Feature<
   TDeps,
   TView,
   TStartResult = void,
   TModel extends object = Record<never, never>,
+  TState = never,
 >(
-  options: MountedFeatureOptions<TDeps, TView, TStartResult, TModel>,
-): FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>> & TModel
-export function Feature<TDeps, TView, TStartResult, TModel extends object>(
+  options: MountedFeatureOptions<TDeps, TView, TStartResult, TModel, TState>,
+): FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>, TState> & TModel
+export function Feature<TDeps, TView, TStartResult, TModel extends object, TState>(
   options:
-    | FeatureOptions<TDeps, TView, TStartResult, TModel>
-    | MountedFeatureOptions<TDeps, TView, TStartResult, TModel>,
+    | FeatureOptions<TDeps, TView, TStartResult, TModel, TState>
+    | MountedFeatureOptions<TDeps, TView, TStartResult, TModel, TState>,
 ): (
-  | FeatureModel<TDeps, TView, TStartResult>
-  | FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>>
+  | FeatureModel<TDeps, TView, TStartResult, TState>
+  | FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>, TState>
 ) &
   TModel {
   let started = false
@@ -124,10 +140,15 @@ export function Feature<TDeps, TView, TStartResult, TModel extends object>(
 
   return {
     ...baseModel,
+    ...('state' in options
+      ? {
+          getState: () => readOnly(options.state as TState),
+        }
+      : {}),
     ...(options.model ?? ({} as TModel)),
   } as (
-    | FeatureModel<TDeps, TView, TStartResult>
-    | FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>>
+    | FeatureModel<TDeps, TView, TStartResult, TState>
+    | FeatureModel<TDeps, TView, Promise<Awaited<TStartResult>>, TState>
   ) &
     TModel
 }

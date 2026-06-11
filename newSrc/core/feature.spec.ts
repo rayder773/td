@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Feature } from './feature'
-import { computed, ref } from './reactivity'
+import { computed, reactive, ref } from './reactivity'
 
 describe('Feature', () => {
   it('provides deps, lifecycle, view, and custom model methods', () => {
     const deps = ref({ value: 1 })
+    const state = reactive({ count: 1 })
     const onStart = vi.fn(() => 'started')
     const onStop = vi.fn()
     const feature = Feature({
       deps,
+      state,
       view: computed(() => deps.value.value * 2),
       start: onStart,
       stop: onStop,
@@ -20,6 +22,7 @@ describe('Feature', () => {
     feature.setDeps({ value: 3 })
 
     expect(feature.getView()).toBe(6)
+    expect(feature.getState()).toBe(state)
     expect(feature.getValue()).toBe(3)
     expect(feature.start()).toBe('started')
     expect(feature.start()).toBe('started')
