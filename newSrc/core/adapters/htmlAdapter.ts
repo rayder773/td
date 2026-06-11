@@ -1,8 +1,10 @@
 import { effect } from '../reactivity'
+import { mountCanvasAdapter } from './canvasAdapter'
 import type {
   BlockChild,
   BlockNode,
   ButtonNode,
+  CanvasMountNode,
   DomEvent,
   DomPrimitive,
   DomValue,
@@ -12,6 +14,7 @@ import type {
   TextNode,
   WindowEventDescriptor,
 } from '../dom'
+import type { MountedCanvas } from './canvasAdapter'
 
 export type DisposeHtml = () => void
 
@@ -19,7 +22,7 @@ type MountedNode = {
   readonly type: BlockChild['type']
   readonly first: Node
   readonly last: Node
-  update(node: BlockChild): void
+  update(node: BlockChild): Promise<void>
   dispose(): void
 }
 
@@ -29,10 +32,13 @@ type EventTargetWithMaps = HTMLElement | Window
 
 type EventDescriptor = DomEvent | WindowEventDescriptor
 
-const structuralJobs = new Set<() => void>()
+const structuralJobs = new Set<() => void | Promise<void>>()
 let structuralFlushPending = false
 
-export function mountHtml(view: HtmlNode, target: HTMLElement = document.body): DisposeHtml {
+export async function mountHtml(
+  view: HtmlNode,
+  target: HTMLElement = document.body,
+): Promise<DisposeHtml> {
   const mountedRoots: MountedBlock[] = []
   let disposeWindowEvents: DisposeHtml = () => undefined
   const previousTitle = document.title
@@ -60,7 +66,7 @@ export function mountHtml(view: HtmlNode, target: HTMLElement = document.body): 
 
   try {
     for (const root of view.roots) {
-      mountedRoots.push(mountBlock(root, target, null))
+      mountedRoots.push(await mountBlock(root, target, null))
     }
 
     disposeWindowEvents = bindEvents(window, view.windowEvents)
@@ -79,14 +85,18 @@ export function mountHtml(view: HtmlNode, target: HTMLElement = document.body): 
   return dispose
 }
 
-function mountChild(node: BlockChild, parent: Node, before: Node | null): MountedNode {
+async function mountChild(
+  node: BlockChild,
+  parent: Node,
+  before: Node | null,
+): Promise<MountedNode> {
   switch (node.type) {
     case 'block':
       return mountBlock(node, parent, before)
     case 'button':
       return mountButton(node, parent, before)
-    case 'canvas':
-      return mountCanvas(parent, before)
+    case 'canvasMount':
+      return mountCanvas(node, parent, before)
     case 'repeat':
       return mountRepeat(node, parent, before)
     case 'text':
@@ -94,7 +104,11 @@ function mountChild(node: BlockChild, parent: Node, before: Node | null): Mounte
   }
 }
 
-function mountBlock(node: BlockNode, parent: Node, before: Node | null): MountedBlock {
+async function mountBlock(
+  node: BlockNode,
+  parent: Node,
+  before: Node | null,
+): Promise<MountedBlock> {
   const element = document.createElement('div')
   parent.insertBefore(element, before)
 
@@ -108,7 +122,7 @@ function mountBlock(node: BlockNode, parent: Node, before: Node | null): Mounted
     type: 'block',
     first: element,
     last: element,
-    update(nextChild) {
+    async update(nextChild) {
       if (isDisposed || nextChild.type !== 'block' || nextChild === currentNode) {
         return
       }
@@ -119,7 +133,7 @@ function mountBlock(node: BlockNode, parent: Node, before: Node | null): Mounted
       disposeWindowEvents()
       disposeEvents = bindEvents(element, nextNode.events)
       disposeWindowEvents = bindEvents(window, nextNode.windowEvents)
-      children = reconcileChildren(element, children, nextNode.children)
+      children = await reconcileChildren(element, children, nextNode.children)
     },
     dispose() {
       if (isDisposed) {
@@ -140,7 +154,7 @@ function mountBlock(node: BlockNode, parent: Node, before: Node | null): Mounted
 
   try {
     for (const child of node.children) {
-      children.push(mountChild(child, element, null))
+      children.push(await mountChild(child, element, null))
     }
 
     disposeEvents = bindEvents(element, node.events)
@@ -168,7 +182,7 @@ function mountText(node: TextNode, parent: Node, before: Node | null): MountedNo
     type: 'text',
     first: textNode,
     last: textNode,
-    update(nextChild) {
+    async update(nextChild) {
       if (isDisposed || nextChild.type !== 'text' || nextChild === currentNode) {
         return
       }
@@ -210,7 +224,7 @@ function mountButton(node: ButtonNode, parent: Node, before: Node | null): Mount
     type: 'button',
     first: element,
     last: element,
-    update(nextChild) {
+    async update(nextChild) {
       if (isDisposed || nextChild.type !== 'button' || nextChild === currentNode) {
         return
       }
@@ -239,32 +253,51 @@ function mountButton(node: ButtonNode, parent: Node, before: Node | null): Mount
   }
 }
 
-function mountCanvas(parent: Node, before: Node | null): MountedNode {
+async function mountCanvas(
+  node: CanvasMountNode,
+  parent: Node,
+  before: Node | null,
+): Promise<MountedNode> {
   const element = document.createElement('canvas')
   parent.insertBefore(element, before)
+  let mountedCanvas: MountedCanvas
   let isDisposed = false
 
+  try {
+    mountedCanvas = await mountCanvasAdapter(element, node)
+  } catch (error) {
+    element.remove()
+    throw error
+  }
+
   return {
-    type: 'canvas',
+    type: 'canvasMount',
     first: element,
     last: element,
-    update() {},
+    async update(nextChild) {
+      if (isDisposed || nextChild.type !== 'canvasMount') {
+        return
+      }
+
+      mountedCanvas.update(nextChild)
+    },
     dispose() {
       if (isDisposed) {
         return
       }
 
       isDisposed = true
+      mountedCanvas.dispose()
       element.remove()
     },
   }
 }
 
-function mountRepeat<TItem>(
+async function mountRepeat<TItem>(
   node: RepeatNode<TItem>,
   parent: Node,
   before: Node | null,
-): MountedNode {
+): Promise<MountedNode> {
   const start = document.createComment('repeat:start')
   const end = document.createComment('repeat:end')
   parent.insertBefore(start, before)
@@ -277,17 +310,24 @@ function mountRepeat<TItem>(
   let stopItems: DisposeHtml = () => undefined
 
   function bindRepeatItems(items: DomValue<readonly TItem[]>): DisposeHtml {
-    return bindValue(
-      items,
-      (value) => {
-        const snapshot = Array.from(value)
-        reconcileEntries(snapshot)
+    let isInitialRun = true
+
+    return effect(
+      () => {
+        const snapshot = Array.from(resolveValue(items))
+
+        if (isInitialRun) {
+          isInitialRun = false
+          return
+        }
+
+        scheduleStructuralJob(() => reconcileEntries(snapshot))
       },
-      scheduleStructuralJob,
+      { scheduler: (run) => scheduleStructuralJob(run) },
     )
   }
 
-  function reconcileEntries(items: readonly TItem[]): void {
+  async function reconcileEntries(items: readonly TItem[]): Promise<void> {
     if (isDisposed) {
       return
     }
@@ -305,9 +345,9 @@ function mountRepeat<TItem>(
       const mounted = entries.get(description.key)
 
       if (mounted === undefined) {
-        nextEntries.set(description.key, mountBlock(description.node, parent, end))
+        nextEntries.set(description.key, await mountBlock(description.node, parent, end))
       } else {
-        mounted.update(description.node)
+        await mounted.update(description.node)
         nextEntries.set(description.key, mounted)
       }
     }
@@ -336,7 +376,7 @@ function mountRepeat<TItem>(
     type: 'repeat',
     first: start,
     last: end,
-    update(nextChild) {
+    async update(nextChild) {
       if (isDisposed || nextChild.type !== 'repeat' || nextChild === currentNode) {
         return
       }
@@ -345,6 +385,7 @@ function mountRepeat<TItem>(
       stopItems()
       disposeWindowEvents()
       disposeWindowEvents = bindEvents(window, currentNode.windowEvents)
+      await reconcileEntries(Array.from(resolveValue(currentNode.items)))
       stopItems = bindRepeatItems(currentNode.items)
     },
     dispose() {
@@ -367,6 +408,7 @@ function mountRepeat<TItem>(
   }
 
   try {
+    await reconcileEntries(Array.from(resolveValue(node.items)))
     stopItems = bindRepeatItems(node.items)
   } catch (error) {
     mounted.dispose()
@@ -376,11 +418,11 @@ function mountRepeat<TItem>(
   return mounted
 }
 
-function reconcileChildren(
+async function reconcileChildren(
   parent: Node,
   mountedChildren: MountedNode[],
   nextChildren: BlockChild[],
-): MountedNode[] {
+): Promise<MountedNode[]> {
   const nextMounted: MountedNode[] = []
   const sharedLength = Math.min(mountedChildren.length, nextChildren.length)
 
@@ -393,12 +435,12 @@ function reconcileChildren(
     }
 
     if (mounted.type === nextChild.type) {
-      mounted.update(nextChild)
+      await mounted.update(nextChild)
       nextMounted.push(mounted)
       continue
     }
 
-    const replacement = mountChild(nextChild, parent, mounted.first)
+    const replacement = await mountChild(nextChild, parent, mounted.first)
     mounted.dispose()
     nextMounted.push(replacement)
   }
@@ -407,7 +449,7 @@ function reconcileChildren(
     const child = nextChildren[index]
 
     if (child !== undefined) {
-      nextMounted.push(mountChild(child, parent, null))
+      nextMounted.push(await mountChild(child, parent, null))
     }
   }
 
@@ -437,6 +479,10 @@ function bindValue<T>(
     () => apply(isReactiveValue(source) ? source.value : source),
     scheduler === undefined ? {} : { scheduler },
   )
+}
+
+function resolveValue<T>(source: DomValue<T>): T {
+  return isReactiveValue(source) ? source.value : source
 }
 
 function bindEvents(
@@ -503,7 +549,7 @@ function moveRangeBefore(parent: Node, first: Node, last: Node, before: Node | n
   }
 }
 
-function scheduleStructuralJob(run: () => void): void {
+function scheduleStructuralJob(run: () => void | Promise<void>): void {
   structuralJobs.add(run)
 
   if (structuralFlushPending) {
@@ -516,8 +562,6 @@ function scheduleStructuralJob(run: () => void): void {
     const jobs = [...structuralJobs]
     structuralJobs.clear()
 
-    for (const job of jobs) {
-      job()
-    }
+    void Promise.all(jobs.map((job) => job()))
   })
 }

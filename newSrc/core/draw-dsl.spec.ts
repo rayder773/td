@@ -49,6 +49,12 @@ describe('draw DSL', () => {
     const child = rect(
       'tile',
       { terrain: 'grass' },
+      {
+        x: 0,
+        y: 0,
+        width: 16,
+        height: 16,
+      },
       on('click', () => undefined),
     )
     const dataGroup = group('chunk', data, [child], { x: 12, y: 24, alpha: 0.5 })
@@ -74,7 +80,7 @@ describe('draw DSL', () => {
     })
   })
 
-  it('creates rectangles with explicit shape, data compatibility, and data plus shape', () => {
+  it('creates rectangles with explicit shape and data plus shape', () => {
     const data = { terrain: 'water' }
     const click = on('click', () => undefined)
     const move = on('pointermove', () => undefined)
@@ -88,7 +94,6 @@ describe('draw DSL', () => {
       radius: 3,
     }
     const explicit = rect('explicit-rect', shape, click, move)
-    const compatible = rect('compatible-rect', data, click)
     const dataWithShape = rect('data-shape-rect', data, shape, move)
 
     expect(explicit).toEqual({
@@ -98,8 +103,6 @@ describe('draw DSL', () => {
       events: [click, move],
     })
     expect(explicit.events[0]?.handler).toBe(click.handler)
-    expect(compatible).toEqual({ type: 'rect', key: 'compatible-rect', data, events: [click] })
-    expect(compatible.data).toBe(data)
     expect(dataWithShape).toEqual({
       type: 'rect',
       key: 'data-shape-rect',
@@ -107,6 +110,14 @@ describe('draw DSL', () => {
       ...shape,
       events: [move],
     })
+  })
+
+  it('rejects rectangles without shape geometry at runtime', () => {
+    expect(() =>
+      (rect as unknown as (key: string, data: unknown) => DrawNode)('missing-shape', {
+        terrain: 'water',
+      }),
+    ).toThrowError('rect() requires shape geometry for key: missing-shape')
   })
 
   it('creates circles, lines, and text nodes', () => {

@@ -114,7 +114,7 @@ export interface DrawGroupNode<TData = unknown> extends DrawGroupOptions<TData> 
   children: DrawNode[]
 }
 
-export interface DrawRectNode<TData = unknown> extends Partial<DrawRectShape> {
+export interface DrawRectNode<TData = unknown> extends DrawRectShape {
   type: 'rect'
   key: string
   data?: TData
@@ -205,7 +205,6 @@ export function group<TData>(
 }
 
 export function rect(key: string, shape: DrawRectShape, ...events: DrawEvent[]): DrawRectNode
-export function rect<TData>(key: string, data: TData, ...events: DrawEvent[]): DrawRectNode<TData>
 export function rect<TData>(
   key: string,
   data: TData,
@@ -237,12 +236,7 @@ export function rect<TData>(
     }
   }
 
-  return {
-    type: 'rect',
-    key,
-    data: dataOrShape,
-    events: collectEvents(shapeOrEvent, events),
-  }
+  throw new Error(`rect() requires shape geometry for key: ${key}`)
 }
 
 export function circle<TData = unknown>(

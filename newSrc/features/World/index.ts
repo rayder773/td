@@ -43,6 +43,13 @@ export function World(): WorldModel {
             rect(
               `${object.x}:${object.y}`,
               object,
+              {
+                x: object.x * tileSize,
+                y: object.y * tileSize,
+                width: tileSize,
+                height: tileSize,
+                fill: terrainColors[object.terrain],
+              },
               on('click', () => handlers.onGeneratedWorldObjectClick(object)),
             ),
           ),
@@ -388,3 +395,15 @@ type GeneratedWorldObjectClickPayload = {
 }
 
 type WorldView = DrawNode
+
+const terrainColors: Record<TerrainType, string> = {
+  water: '#2563eb',
+  river: '#3b82f6',
+  bridge: '#a16207',
+  sand: '#facc15',
+  path: '#a8a29e',
+  grass: '#65a30d',
+  forest: '#166534',
+  mountain: '#57534e',
+  snow: '#f8fafc',
+}

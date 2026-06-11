@@ -1,22 +1,31 @@
 // @vitest-environment happy-dom
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { block, button, html, on, onWindow, repeat, text, title } from '../dom'
-import { canvas } from '../draw-dsl'
+import { block, button, html, mountCanvas, on, onWindow, repeat, text, title } from '../dom'
+import { canvas, rect } from '../draw-dsl'
 import { computed, reactive, ref } from '../reactivity'
+import { mountCanvasAdapter } from './canvasAdapter'
 import { mountHtml } from './htmlAdapter'
+
+vi.mock('./canvasAdapter', () => ({
+  mountCanvasAdapter: vi.fn(async () => ({
+    update: vi.fn(),
+    dispose: vi.fn(),
+  })),
+}))
 
 describe('HTML adapter', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     document.body.replaceChildren()
     document.title = ''
   })
 
-  it('mounts static DSL nodes and disposes only its own roots', () => {
+  it('mounts static DSL nodes and disposes only its own roots', async () => {
     const existing = document.createElement('aside')
     document.body.append(existing)
-    const dispose = mountHtml(
-      html(title('Tower Defence'), block(text('Status'), button(7), canvas())),
+    const dispose = await mountHtml(
+      html(title('Tower Defence'), block(text('Status'), button(7), mountCanvas(canvas()))),
     )
 
     const root = document.body.querySelector('div')
@@ -25,17 +34,33 @@ describe('HTML adapter', () => {
     expect(root?.childNodes[0]?.textContent).toBe('Status')
     expect(root?.querySelector('button')?.textContent).toBe('7')
     expect(root?.querySelector('canvas')).not.toBeNull()
+    expect(mountCanvasAdapter).toHaveBeenCalledOnce()
+    const canvasHandle = await vi.mocked(mountCanvasAdapter).mock.results[0]?.value
 
     dispose()
+
+    expect(canvasHandle?.dispose).toHaveBeenCalledOnce()
+    expect([...document.body.children]).toEqual([existing])
+    expect(document.title).toBe('')
+  })
+
+  it('rolls back mounted HTML when Pixi initialization fails', async () => {
+    vi.mocked(mountCanvasAdapter).mockRejectedValueOnce(new Error('Pixi init failed'))
+    const existing = document.createElement('aside')
+    document.body.append(existing)
+
+    await expect(
+      mountHtml(html(title('Broken'), block(text('Before'), mountCanvas(canvas())))),
+    ).rejects.toThrowError('Pixi init failed')
 
     expect([...document.body.children]).toEqual([existing])
     expect(document.title).toBe('')
   })
 
-  it('updates text, button labels, and title synchronously', () => {
+  it('updates text, button labels, and title synchronously', async () => {
     const count = ref(1)
     const enabled = computed(() => count.value > 1)
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(title(computed(() => `Count ${count.value}`)), block(text(count), button(enabled))),
     )
 
@@ -52,10 +77,10 @@ describe('HTML adapter', () => {
     expect(document.title).toBe('')
   })
 
-  it('binds DOM and window events and removes them during disposal', () => {
+  it('binds DOM and window events and removes them during disposal', async () => {
     const onClick = vi.fn()
     const onResize = vi.fn()
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(block(button('Build', on('click', onClick), onWindow('resize', onResize)))),
     )
     const element = document.body.querySelector('button')
@@ -74,9 +99,9 @@ describe('HTML adapter', () => {
     expect(onResize).toHaveBeenCalledTimes(1)
   })
 
-  it('owns window events attached to every DOM DSL node type', () => {
+  it('owns window events attached to every DOM DSL node type', async () => {
     const handlers = Array.from({ length: 5 }, () => vi.fn())
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(
         onWindow('resize', handlers[0] as () => void),
         block(
@@ -108,7 +133,7 @@ describe('HTML adapter', () => {
       { id: 1, label: 'Archer' },
       { id: 2, label: 'Mage' },
     ])
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(
         block(
           repeat(
@@ -150,7 +175,7 @@ describe('HTML adapter', () => {
   it('tracks direct reactive array mutations and batches structural reconciliation', async () => {
     const items = reactive([{ id: 1, label: 'One' }])
     let renders = 0
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(
         block(
           repeat(
@@ -180,7 +205,7 @@ describe('HTML adapter', () => {
     const label = ref('First')
     const items = ref([{ id: 1 }])
     const onResize = vi.fn()
-    const dispose = mountHtml(
+    const dispose = await mountHtml(
       html(
         block(
           repeat(
@@ -203,10 +228,51 @@ describe('HTML adapter', () => {
     dispose()
   })
 
-  it('rejects duplicate reactive repeat keys before changing the DOM', () => {
+  it('mounts, updates, and disposes canvas adapters inside keyed repeats', async () => {
+    const items = ref([{ id: 1, x: 1 }])
+    const dispose = await mountHtml(
+      html(
+        block(
+          repeat(
+            items,
+            (item) => item.id,
+            (item) =>
+              block(
+                mountCanvas(
+                  canvas(
+                    rect('tile', {
+                      x: item.x,
+                      y: 0,
+                      width: 10,
+                      height: 10,
+                    }),
+                  ),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    const canvasHandle = await vi.mocked(mountCanvasAdapter).mock.results[0]?.value
+
+    items.value = [{ id: 1, x: 5 }]
+    await flushStructuralChanges()
+
+    expect(canvasHandle?.update).toHaveBeenCalledOnce()
+    expect(document.body.querySelectorAll('canvas')).toHaveLength(1)
+
+    items.value = []
+    await flushStructuralChanges()
+
+    expect(canvasHandle?.dispose).toHaveBeenCalledOnce()
+    expect(document.body.querySelectorAll('canvas')).toHaveLength(0)
+    dispose()
+  })
+
+  it('rejects duplicate reactive repeat keys before changing the DOM', async () => {
     const items = ref([{ id: 1 }, { id: 1 }])
 
-    expect(() =>
+    await expect(
       mountHtml(
         html(
           block(
@@ -218,7 +284,7 @@ describe('HTML adapter', () => {
           ),
         ),
       ),
-    ).toThrowError('repeat() received duplicate key: 1')
+    ).rejects.toThrowError('repeat() received duplicate key: 1')
 
     expect(document.body.querySelectorAll('div > div')).toHaveLength(0)
     expect(document.body.childNodes).toHaveLength(0)
@@ -226,5 +292,5 @@ describe('HTML adapter', () => {
 })
 
 async function flushStructuralChanges(): Promise<void> {
-  await Promise.resolve()
+  await new Promise((resolve) => setTimeout(resolve, 0))
 }

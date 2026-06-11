@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { block, button, html, on, onWindow, repeat, text, title } from './dom'
+import { block, button, html, mountCanvas, on, onWindow, repeat, text, title } from './dom'
 import { canvas, layer, rect } from './draw-dsl'
 
 describe('DOM DSL', () => {
@@ -96,11 +96,18 @@ describe('DOM DSL', () => {
     ])
     const drawing = canvas(scene)
 
-    expect(block(drawing)).toEqual({
+    const mounted = mountCanvas(drawing, { width: 640, height: 480 })
+
+    expect(block(mounted)).toEqual({
       type: 'block',
-      children: [drawing],
+      children: [mounted],
       events: [],
       windowEvents: [],
+    })
+    expect(mounted).toEqual({
+      type: 'canvasMount',
+      source: drawing,
+      options: { width: 640, height: 480 },
     })
   })
 })

@@ -3,6 +3,7 @@ import type { DrawCanvasNode } from './draw-dsl'
 export type ReactiveValue<T> = Readonly<{ value: T }>
 export type DomValue<T> = T | ReactiveValue<T>
 export type DomPrimitive = string | number | boolean
+export type ReactiveSource<T> = T | ReactiveValue<T> | (() => T)
 
 export type DomEvent = {
   type: 'event'
@@ -39,7 +40,18 @@ export type RepeatNode<TItem = unknown> = {
   windowEvents: WindowEventDescriptor[]
 }
 
-export type BlockChild = TextNode | ButtonNode | BlockNode | RepeatNode | DrawCanvasNode
+export type CanvasMountOptions = {
+  width?: ReactiveSource<number>
+  height?: ReactiveSource<number>
+}
+
+export type CanvasMountNode = {
+  type: 'canvasMount'
+  source: ReactiveSource<DrawCanvasNode>
+  options: CanvasMountOptions
+}
+
+export type BlockChild = TextNode | ButtonNode | BlockNode | RepeatNode | CanvasMountNode
 
 export type BlockNode = {
   type: 'block'
@@ -116,6 +128,17 @@ export function button(label: DomValue<DomPrimitive>, ...events: NodeEvent[]): B
     windowEvents: events.filter(
       (event): event is WindowEventDescriptor => event.type === 'windowEvent',
     ),
+  }
+}
+
+export function mountCanvas(
+  source: ReactiveSource<DrawCanvasNode>,
+  options: CanvasMountOptions = {},
+): CanvasMountNode {
+  return {
+    type: 'canvasMount',
+    source,
+    options,
   }
 }
 
