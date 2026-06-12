@@ -1,7 +1,7 @@
 import { clamp, computed, createAnimationFrameThrottle, Feature, reactive, ref } from '../../core'
 import { onWindow } from '../../core/dom'
 import type { FeatureModel } from '../../core'
-import type { WindowEventDescriptor } from '../../core/dom'
+import type { WindowEventDescriptor, WindowEventMap } from '../../core/dom'
 
 export function Camera(): CameraModel {
   const deps = ref<CameraDeps>(createDefaultDeps())
@@ -87,7 +87,7 @@ function Actions(state: CameraState, deps: { value: CameraDeps }, utils: ReturnT
 
 function Handlers(deps: { value: CameraDeps }, actions: ReturnType<typeof Actions>) {
   return {
-    onWheel(event: WheelEvent): void {
+    onWheel(event: WindowEventMap['wheel']): void {
       event.preventDefault()
       actions.queuePan(event.deltaX, event.deltaY)
     },

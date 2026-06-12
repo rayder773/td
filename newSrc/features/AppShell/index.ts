@@ -1,10 +1,12 @@
 import { canvas, computed, Feature, group, mountCanvas, mountHtml, ref } from '../../core'
 import { block, className, html, title } from '../../core/dom'
+import { BuildPlacement } from '../BuildPlacement'
 import { Camera } from '../Camera'
 import { World } from '../World'
 import './styles.css'
 import type { FeatureModel } from '../../core'
 import type { HtmlNode } from '../../core/dom'
+import type { BuildPlacementModel } from '../BuildPlacement'
 import type { CameraModel } from '../Camera'
 import type { WorldModel } from '../World'
 
@@ -15,11 +17,13 @@ export type AppShellDeps = {
 export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> & {
   world: WorldModel
   camera: CameraModel
+  buildPlacement: BuildPlacementModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
   const world = World()
   const camera = Camera()
+  const buildPlacement = BuildPlacement()
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
     ...initialDeps,
@@ -27,6 +31,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
 
   const view = computed<HtmlNode>(() => {
     const cameraState = camera.getState()
+    const buildPlacementView = buildPlacement.getView()
 
     return html(
       title(deps.value.title),
@@ -36,7 +41,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         mountCanvas(
           () =>
             canvas(
-              group('camera', [world.getView()], {
+              group('camera', [world.getView(), buildPlacementView.drawPlacement], {
                 x: -cameraState.x,
                 y: -cameraState.y,
               }),
@@ -46,6 +51,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
             height: () => cameraState.viewportHeight,
           },
         ),
+        block(className('html-surface'), buildPlacementView.htmlBuildingList),
       ),
     )
   })
@@ -65,11 +71,19 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         getViewportSize: getBrowserViewportSize,
         onViewportResize: world.resize,
       })
+      buildPlacement.setDeps({
+        screenPointToWorldPoint: camera.screenPointToWorldPoint,
+        getWorldConfig: world.getWorldConfig,
+        getTerrainAtTile: world.getTerrainAtTile,
+        isOccupied: () => false,
+      })
 
       world.start()
       camera.start()
+      buildPlacement.start()
     },
     stop: () => {
+      buildPlacement.stop()
       camera.stop()
       world.stop()
     },
@@ -77,6 +91,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
     model: {
       world,
       camera,
+      buildPlacement,
     },
   })
 }

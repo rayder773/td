@@ -5,10 +5,24 @@ export type DomValue<T> = T | ReactiveValue<T>
 export type DomPrimitive = string | number | boolean
 export type ReactiveSource<T> = T | ReactiveValue<T> | (() => T)
 
+export type PreventableEvent = {
+  preventDefault(): void
+}
+
+export type DomEventMap = {
+  click: PreventableEvent
+}
+
+export type WindowEventMap = {
+  keydown: PreventableEvent & { key: string }
+  resize: PreventableEvent
+  wheel: PreventableEvent & { deltaX: number; deltaY: number }
+}
+
 export type DomEvent = {
   type: 'event'
-  event: keyof HTMLElementEventMap
-  handler: (event: HTMLElementEventMap[keyof HTMLElementEventMap]) => void
+  event: keyof DomEventMap
+  handler: (event: DomEventMap[keyof DomEventMap]) => void
 }
 
 export type WindowEventDescriptor = {
@@ -27,6 +41,7 @@ export type TextNode = {
 export type ButtonNode = {
   type: 'button'
   label: DomValue<DomPrimitive>
+  selected?: DomValue<boolean>
   events: DomEvent[]
   windowEvents: WindowEventDescriptor[]
 }
@@ -67,6 +82,11 @@ export type ClassNameDirective = {
   value: DomValue<string>
 }
 
+export type SelectedDirective = {
+  type: 'selected'
+  value: DomValue<boolean>
+}
+
 export type TitleDirective = {
   type: 'title'
   content: DomValue<DomPrimitive>
@@ -82,6 +102,7 @@ export type HtmlNode = {
 
 type NodeEvent = DomEvent | WindowEventDescriptor
 type BlockEntry = BlockChild | NodeEvent | ClassNameDirective
+type ButtonEntry = NodeEvent | SelectedDirective
 
 export function html(
   ...entries: Array<TitleDirective | BlockNode | WindowEventDescriptor>
@@ -131,6 +152,13 @@ export function className(value: DomValue<string>): ClassNameDirective {
   }
 }
 
+export function selected(value: DomValue<boolean>): SelectedDirective {
+  return {
+    type: 'selected',
+    value,
+  }
+}
+
 export function text(
   content: DomValue<DomPrimitive>,
   ...windowEvents: WindowEventDescriptor[]
@@ -142,12 +170,17 @@ export function text(
   }
 }
 
-export function button(label: DomValue<DomPrimitive>, ...events: NodeEvent[]): ButtonNode {
+export function button(label: DomValue<DomPrimitive>, ...entries: ButtonEntry[]): ButtonNode {
+  const selectedDirective = entries.find(
+    (entry): entry is SelectedDirective => entry.type === 'selected',
+  )
+
   return {
     type: 'button',
     label,
-    events: events.filter((event): event is DomEvent => event.type === 'event'),
-    windowEvents: events.filter(
+    ...(selectedDirective === undefined ? {} : { selected: selectedDirective.value }),
+    events: entries.filter((entry): entry is DomEvent => entry.type === 'event'),
+    windowEvents: entries.filter(
       (event): event is WindowEventDescriptor => event.type === 'windowEvent',
     ),
   }
@@ -164,9 +197,17 @@ export function mountCanvas(
   }
 }
 
-export function on<K extends keyof HTMLElementEventMap>(
+export function on<K extends keyof DomEventMap>(
+  event: K,
+  handler: (event: DomEventMap[K]) => void,
+): DomEvent
+export function on<K extends keyof DomEventMap>(
   event: K,
   handler: (event: HTMLElementEventMap[K]) => void,
+): DomEvent
+export function on<K extends keyof DomEventMap>(
+  event: K,
+  handler: ((event: DomEventMap[K]) => void) | ((event: HTMLElementEventMap[K]) => void),
 ): DomEvent {
   return {
     type: 'event',
@@ -197,6 +238,16 @@ export function repeat<TItem>(
 export function onWindow<K extends keyof WindowEventMap>(
   event: K,
   handler: (event: WindowEventMap[K]) => void,
+  options?: AddEventListenerOptions,
+): WindowEventDescriptor
+export function onWindow<K extends keyof WindowEventMap>(
+  event: K,
+  handler: (event: globalThis.WindowEventMap[K]) => void,
+  options?: AddEventListenerOptions,
+): WindowEventDescriptor
+export function onWindow<K extends keyof WindowEventMap>(
+  event: K,
+  handler: ((event: WindowEventMap[K]) => void) | ((event: globalThis.WindowEventMap[K]) => void),
   options?: AddEventListenerOptions,
 ): WindowEventDescriptor {
   return {

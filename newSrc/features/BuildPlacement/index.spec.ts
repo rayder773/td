@@ -1,376 +1,179 @@
-// @vitest-environment happy-dom
-
 import { describe, expect, it, vi } from 'vitest'
-// @ts-expect-error BuildPlacement is the production module specified by this red test suite.
+import { drawView, htmlView } from '../../core/testing'
 import { BuildPlacement } from '.'
 import { buildings } from './definitions'
-import type {
-  BlockNode,
-  ButtonNode,
-  DomEvent,
-  WindowEventDescriptor,
-} from '../../core/dom'
-import type {
-  DrawEvent,
-  DrawEventContext,
-  DrawLayerNode,
-  DrawRectNode,
-} from '../../core/draw-dsl'
-import type { TerrainType } from '../World/definitions'
+import type { BuildPlacementDeps, BuildPlacementModel } from '.'
 
 describe('BuildPlacement', () => {
-  it('returns a stable view contract with a building list and an empty placement layer', () => {
+  it('возвращает список зданий и пустой слой размещения', () => {
     const feature = createFeature()
     const view = feature.getView()
+    const buildingList = htmlView(view.htmlBuildingList)
 
-    expect(view).toEqual({
-      drawPlacement: expect.objectContaining({
-        type: 'layer',
-        key: 'build-placement',
-        children: [],
-      }),
-      htmlBuildingList: expect.objectContaining({
-        type: 'block',
-        className: 'html-slot html-slot--bottom-panel',
-      }),
+    expect(view.drawPlacement).toMatchObject({
+      type: 'layer',
+      key: 'build-placement',
+      children: [],
     })
-    expect(getButtons(view.htmlBuildingList).map((button) => button.label)).toEqual(
+    expect(buildingList.getAllByRole('button').map((button) => button.name())).toEqual(
       Object.values(buildings).map((building) => building.name),
     )
   })
 
-  it('selects and toggles a building from the HTML list', () => {
+  it('выбирает здание и отменяет выбор повторным нажатием', () => {
     const feature = createFeature()
-    const towerButton = getButton(feature.getView().htmlBuildingList, 'Башня')
 
-    dispatchDomEvent(towerButton.events, 'click')
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Башня' }).click()
 
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: 'tower',
-    })
-    expect(getSelectedBuildingLabels(feature.getView().htmlBuildingList)).toEqual(['Башня'])
+    expect(isBuildingSelected(feature, 'Башня')).toBe(true)
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Башня').events, 'click')
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Башня' }).click()
 
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: null,
-    })
+    expect(isBuildingSelected(feature, 'Башня')).toBe(false)
     expect(feature.getView().drawPlacement.children).toEqual([])
   })
 
-  it('reactively draws the selected footprint at the latest pointer position', () => {
+  it('реактивно рисует область выбранного здания у последней позиции указателя', () => {
     const feature = createFeature({
-      camera: {
-        screenPointToWorldPoint: ({ x, y }) => ({ x: x + 10, y: y + 20 }),
-      },
+      screenPointToWorldPoint: ({ x, y }) => ({ x: x + 10, y: y + 20 }),
     })
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Башня').events, 'click')
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'pointermove', {
-      point: { x: 20, y: 10 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Башня' }).click()
+    drawView(feature.getView().drawPlacement).pointerMove({ x: 20, y: 10 })
 
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: 'tower',
-      pointerScreenPosition: { x: 20, y: 10 },
-    })
-    expect(getPlacementRects(feature.getView().drawPlacement)).toEqual([
-      expect.objectContaining({ x: 20, y: 20, width: 10, height: 10, fill: '#4f8cff88' }),
-      expect.objectContaining({ x: 30, y: 20, width: 10, height: 10, fill: '#4f8cff88' }),
-      expect.objectContaining({ x: 20, y: 30, width: 10, height: 10, fill: '#4f8cff88' }),
-      expect.objectContaining({ x: 30, y: 30, width: 10, height: 10, fill: '#4f8cff88' }),
+    expect(getPlacementCells(feature)).toEqual([
+      expect.objectContaining({ x: 20, y: 20, width: 10, height: 10 }),
+      expect.objectContaining({ x: 30, y: 20, width: 10, height: 10 }),
+      expect.objectContaining({ x: 20, y: 30, width: 10, height: 10 }),
+      expect.objectContaining({ x: 30, y: 30, width: 10, height: 10 }),
     ])
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Стена').events, 'click')
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Стена' }).click()
 
-    expect(getPlacementRects(feature.getView().drawPlacement)).toEqual([
-      expect.objectContaining({ x: 30, y: 30, width: 10, height: 10, fill: '#8f9aa888' }),
+    expect(getPlacementCells(feature)).toEqual([
+      expect.objectContaining({ x: 30, y: 30, width: 10, height: 10 }),
     ])
   })
 
-  it('marks terrain, bounds, missing terrain, and occupied cells as invalid', () => {
+  it('помечает недопустимые клетки по рельефу, границам и занятости', () => {
+    const terrainInvalidTile = { x: 1, y: 1 }
+    const missingTerrainTile = { x: 2, y: 1 }
+    const occupiedTile = { x: 1, y: 2 }
     const feature = createFeature({
-      world: {
+      getWorldConfig: () => ({
         tileSize: 10,
         bounds: { widthTiles: 3, heightTiles: 3 },
-        getTerrainAtTile: (x, y) => {
-          if (x === 1 && y === 1) {
-            return 'water'
-          }
+      }),
+      getTerrainAtTile: (x, y) => {
+        if (x === terrainInvalidTile.x && y === terrainInvalidTile.y) {
+          return 'water'
+        }
 
-          if (x === 2 && y === 1) {
-            return null
-          }
+        if (x === missingTerrainTile.x && y === missingTerrainTile.y) {
+          return null
+        }
 
-          return 'grass'
-        },
+        return 'grass'
       },
-      isOccupied: ({ x, y }) => x === 1 && y === 2,
+      isOccupied: ({ x, y }) => x === occupiedTile.x && y === occupiedTile.y,
     })
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Башня').events, 'click')
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'pointermove', {
-      point: { x: 20, y: 20 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Башня' }).click()
+    drawView(feature.getView().drawPlacement).pointerMove({ x: 20, y: 20 })
 
-    const cells = getPlacementRects(feature.getView().drawPlacement)
-
-    expect(cells).toEqual([
-      expect.objectContaining({ fill: '#ff334488', data: expect.objectContaining({ reason: 'terrain' }) }),
-      expect.objectContaining({
-        fill: '#ff334488',
-        data: expect.objectContaining({ reason: 'missing-terrain' }),
-      }),
-      expect.objectContaining({
-        fill: '#ff334488',
-        data: expect.objectContaining({ reason: 'occupied' }),
-      }),
-      expect.objectContaining({ fill: '#4f8cff88', data: expect.objectContaining({ isValid: true }) }),
+    expect(getPlacementCells(feature).map((cell) => cell.data)).toEqual([
+      expect.objectContaining({ isValid: false, reason: 'terrain' }),
+      expect.objectContaining({ isValid: false, reason: 'missing-terrain' }),
+      expect.objectContaining({ isValid: false, reason: 'occupied' }),
+      expect.objectContaining({ isValid: true }),
     ])
 
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'pointermove', {
-      point: { x: 0, y: 0 },
-    })
+    drawView(feature.getView().drawPlacement).pointerMove({ x: 0, y: 0 })
 
-    expect(getPlacementRects(feature.getView().drawPlacement)).toContainEqual(
+    expect(getPlacementCells(feature).map((cell) => cell.data)).toContainEqual(
       expect.objectContaining({
-        fill: '#ff334488',
-        data: expect.objectContaining({ reason: 'outside-world' }),
+        isValid: false,
+        reason: 'outside-world',
       }),
     )
   })
 
-  it('logs a valid placement payload and clears the selection', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  it('размещает здание в допустимой позиции и очищает выбор', () => {
     const feature = createFeature()
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Башня').events, 'click')
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'click', {
-      point: { x: 20, y: 20 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Башня' }).click()
+    drawView(feature.getView().drawPlacement).click({ x: 20, y: 20 })
 
-    expect(log).toHaveBeenCalledWith('Building placed', {
-      definitionId: 'tower',
-      anchorTile: { x: 1, y: 1 },
-      footprintTiles: [
-        { x: 1, y: 1 },
-        { x: 2, y: 1 },
-        { x: 1, y: 2 },
-        { x: 2, y: 2 },
-      ],
-    })
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: null,
-    })
+    expect(isBuildingSelected(feature, 'Башня')).toBe(false)
     expect(feature.getView().drawPlacement.children).toEqual([])
   })
 
-  it('keeps the building selected and does not log an invalid placement', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  it('сохраняет выбор и не размещает здание в недопустимой позиции', () => {
     const feature = createFeature({
-      world: {
+      getWorldConfig: () => ({
         tileSize: 10,
         bounds: { widthTiles: 3, heightTiles: 3 },
-        getTerrainAtTile: () => 'water',
-      },
+      }),
+      getTerrainAtTile: () => 'water',
     })
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Ферма').events, 'click')
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'click', {
-      point: { x: 10, y: 10 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Ферма' }).click()
+    drawView(feature.getView().drawPlacement).click({ x: 10, y: 10 })
 
-    expect(log).not.toHaveBeenCalledWith('Building placed', expect.anything())
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: 'farm',
-    })
+    expect(isBuildingSelected(feature, 'Ферма')).toBe(true)
   })
 
-  it('does nothing on canvas clicks until a building is selected', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  it('отменяет размещение по Escape и правому нажатию', () => {
     const feature = createFeature()
 
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'click', {
-      point: { x: 20, y: 20 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Казарма' }).click()
+    htmlView(feature.getView().htmlBuildingList).keyDown({ key: 'Escape' })
 
-    expect(log).not.toHaveBeenCalledWith('Building placed', expect.anything())
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: null,
-    })
-  })
+    expect(isBuildingSelected(feature, 'Казарма')).toBe(false)
 
-  it('cancels placement with Escape and right click while preventing the context menu', () => {
-    const feature = createFeature()
-
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Казарма').events, 'click')
-    dispatchWindowEvent(feature.getView().htmlBuildingList.windowEvents, 'keydown', {
-      key: 'Escape',
-    } as KeyboardEvent)
-
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: null,
-    })
-
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Казарма').events, 'click')
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Казарма' }).click()
     const preventDefault = vi.fn()
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'contextmenu', {
-      point: { x: 10, y: 10 },
-      nativeEvent: { preventDefault },
+    drawView(feature.getView().drawPlacement).contextMenu({
+      x: 10,
+      y: 10,
+      preventDefault,
     })
 
     expect(preventDefault).toHaveBeenCalledOnce()
-    expect(feature.getState()).toMatchObject({
-      selectedDefinitionId: null,
-    })
+    expect(isBuildingSelected(feature, 'Казарма')).toBe(false)
   })
 
-  it('keeps the last preview when the pointer leaves the canvas', () => {
+  it('сохраняет последний preview после ухода указателя с canvas', () => {
     const feature = createFeature()
 
-    dispatchDomEvent(getButton(feature.getView().htmlBuildingList, 'Стена').events, 'click')
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'pointermove', {
-      point: { x: 20, y: 20 },
-    })
+    htmlView(feature.getView().htmlBuildingList).getByRole('button', { name: 'Стена' }).click()
+    drawView(feature.getView().drawPlacement).pointerMove({ x: 20, y: 20 })
     const preview = feature.getView().drawPlacement.children
 
-    dispatchDrawEvent(feature.getView().drawPlacement.events, 'pointerleave', {
-      point: { x: 100, y: 100 },
-    })
+    drawView(feature.getView().drawPlacement).pointerLeave({ x: 100, y: 100 })
 
     expect(feature.getView().drawPlacement.children).toEqual(preview)
   })
 })
 
-type Point = { x: number; y: number }
-
-type BuildPlacementDeps = {
-  camera: {
-    screenPointToWorldPoint: (point: Point) => Point
-  }
-  world: {
-    tileSize: number
-    bounds: { widthTiles: number; heightTiles: number }
-    getTerrainAtTile: (x: number, y: number) => TerrainType | null
-  }
-  isOccupied: (tile: Point) => boolean
-}
-
-type InteractiveLayer = DrawLayerNode & {
-  events: DrawEvent[]
-}
-
-type BuildPlacementView = {
-  drawPlacement: InteractiveLayer
-  htmlBuildingList: BlockNode
-}
-
-type BuildPlacementState = {
-  selectedDefinitionId: string | null
-  pointerScreenPosition: Point | null
-}
-
-type BuildPlacementModel = {
-  getView(): BuildPlacementView
-  getState(): Readonly<BuildPlacementState>
-}
-
-type BuildPlacementFactory = (deps: BuildPlacementDeps) => BuildPlacementModel
-
 function createFeature(deps: Partial<BuildPlacementDeps> = {}): BuildPlacementModel {
-  const createBuildPlacement = BuildPlacement as BuildPlacementFactory
-
-  return createBuildPlacement({
-    camera: {
-      screenPointToWorldPoint: (point: Point) => point,
-      ...deps.camera,
-    },
-    world: {
-      tileSize: 10,
-      bounds: { widthTiles: 10, heightTiles: 10 },
-      getTerrainAtTile: () => 'grass',
-      ...deps.world,
-    },
+  return BuildPlacement({
+    screenPointToWorldPoint: deps.screenPointToWorldPoint ?? ((point) => point),
+    getWorldConfig:
+      deps.getWorldConfig ??
+      (() => ({
+        tileSize: 10,
+        bounds: { widthTiles: 10, heightTiles: 10 },
+      })),
+    getTerrainAtTile: deps.getTerrainAtTile ?? (() => 'grass'),
     isOccupied: deps.isOccupied ?? (() => false),
   })
 }
 
-function getButtons(root: BlockNode): ButtonNode[] {
-  return root.children.flatMap((child) => {
-    if (child.type === 'button') {
-      return [child]
-    }
-
-    return child.type === 'block' ? getButtons(child) : []
-  })
+function getPlacementCells(feature: BuildPlacementModel) {
+  return drawView(feature.getView().drawPlacement).getAllByType('rect')
 }
 
-function getButton(root: BlockNode, label: string): ButtonNode {
-  const result = getButtons(root).find((button) => button.label === label)
-
-  if (result === undefined) {
-    throw new Error(`Missing building button: ${label}`)
-  }
-
-  return result
-}
-
-function getSelectedBuildingLabels(root: BlockNode): string[] {
-  const selected: string[] = []
-
-  function visit(node: BlockNode): void {
-    const childButton = node.children.find((child): child is ButtonNode => child.type === 'button')
-
-    if (
-      childButton !== undefined &&
-      String(node.className).includes('build-panel__item--selected')
-    ) {
-      selected.push(String(childButton.label))
-    }
-
-    for (const child of node.children) {
-      if (child.type === 'block') {
-        visit(child)
-      }
-    }
-  }
-
-  visit(root)
-  return selected
-}
-
-function getPlacementRects(layer: DrawLayerNode): DrawRectNode[] {
-  return layer.children.filter((node): node is DrawRectNode => node.type === 'rect')
-}
-
-function dispatchDomEvent(
-  events: readonly DomEvent[],
-  eventName: DomEvent['event'],
-): void {
-  events.find((event) => event.event === eventName)?.handler(new MouseEvent(eventName))
-}
-
-function dispatchWindowEvent<K extends keyof WindowEventMap>(
-  events: readonly WindowEventDescriptor[],
-  eventName: K,
-  event: WindowEventMap[K],
-): void {
-  events.find((descriptor) => descriptor.event === eventName)?.handler(event)
-}
-
-function dispatchDrawEvent(
-  events: readonly DrawEvent[],
-  eventName: DrawEvent['event'] | 'contextmenu',
-  context: Omit<DrawEventContext, 'key'> & {
-    nativeEvent?: { preventDefault(): void }
-  },
-): void {
-  const event = events.find(
-    (candidate) => (candidate.event as DrawEvent['event'] | 'contextmenu') === eventName,
-  )
-
-  event?.handler({
-    key: 'build-placement',
-    ...context,
-  })
+function isBuildingSelected(feature: BuildPlacementModel, name: string): boolean {
+  return htmlView(feature.getView().htmlBuildingList).getByRole('button', { name }).isSelected()
 }

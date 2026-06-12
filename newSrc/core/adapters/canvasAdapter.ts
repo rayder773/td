@@ -4,6 +4,7 @@ import type { FederatedPointerEvent, TextStyleOptions } from 'pixi.js'
 import type { CanvasMountNode, ReactiveSource } from '../dom'
 import type {
   DrawCircleNode,
+  DrawEventContext,
   DrawGroupNode,
   DrawLayerNode,
   DrawLineNode,
@@ -39,6 +40,7 @@ export async function mountCanvasAdapter(
   const app = new Application()
   let currentNode = node
   let mountedScene: MountedDrawNode[] = []
+  let disposeSurfaceEvents: DisposeCanvas = () => undefined
   let stopRenderEffect: DisposeCanvas = () => undefined
   let isDisposed = false
   let renderPending = false
@@ -95,6 +97,8 @@ export async function mountCanvasAdapter(
         assertValidScene(canvas.scene)
         app.renderer.resize(width, height, window.devicePixelRatio || 1)
         mountedScene = reconcileDrawChildren(app.stage, mountedScene, canvas.scene)
+        disposeSurfaceEvents()
+        disposeSurfaceEvents = bindLayerSurfaceEvents(element, canvas.scene)
         app.render()
       },
       { scheduler: scheduleRender },
@@ -117,6 +121,7 @@ export async function mountCanvasAdapter(
 
       isDisposed = true
       stopRenderEffect()
+      disposeSurfaceEvents()
 
       for (const child of mountedScene) {
         child.dispose()
@@ -446,7 +451,7 @@ function textAnchorY(baseline: DrawTextNode['baseline']): number {
 }
 
 function bindDrawEvents(display: Container, node: DrawNode): DisposeCanvas {
-  if (!('events' in node) || node.events.length === 0) {
+  if (node.type === 'layer' || node.type === 'group' || node.events.length === 0) {
     display.eventMode = 'none'
     return () => undefined
   }
@@ -461,6 +466,7 @@ function bindDrawEvents(display: Container, node: DrawNode): DisposeCanvas {
           x: event.global.x,
           y: event.global.y,
         },
+        preventDefault: () => event.preventDefault(),
       })
     }
 
@@ -474,6 +480,81 @@ function bindDrawEvents(display: Container, node: DrawNode): DisposeCanvas {
     }
 
     display.eventMode = 'none'
+  }
+}
+
+function bindLayerSurfaceEvents(
+  element: HTMLCanvasElement,
+  nodes: readonly DrawNode[],
+): DisposeCanvas {
+  const layers = collectInteractiveLayers(nodes)
+  const listeners = layers.flatMap((node) =>
+    node.events.map((descriptor) => {
+      const listener = (event: Event): void => {
+        descriptor.handler(createSurfaceEventContext(element, node, event))
+      }
+
+      element.addEventListener(descriptor.event, listener)
+      return { descriptor, listener }
+    }),
+  )
+
+  return () => {
+    for (const { descriptor, listener } of listeners) {
+      element.removeEventListener(descriptor.event, listener)
+    }
+  }
+}
+
+function collectInteractiveLayers(nodes: readonly DrawNode[]): DrawLayerNode[] {
+  const layers: DrawLayerNode[] = []
+
+  for (const node of nodes) {
+    if (node.type === 'layer') {
+      if (node.events.length > 0) {
+        layers.push(node)
+      }
+
+      layers.push(...collectInteractiveLayers(node.children))
+      continue
+    }
+
+    if (node.type === 'group') {
+      layers.push(...collectInteractiveLayers(node.children))
+    }
+  }
+
+  return layers
+}
+
+function createSurfaceEventContext(
+  element: HTMLCanvasElement,
+  node: DrawLayerNode,
+  event: Event,
+): DrawEventContext {
+  const point = getCanvasPoint(element, event)
+
+  return {
+    key: node.key,
+    ...(node.data === undefined ? {} : { data: node.data }),
+    ...(point === undefined ? {} : { point }),
+    preventDefault: () => event.preventDefault(),
+  }
+}
+
+function getCanvasPoint(
+  element: HTMLCanvasElement,
+  event: Event,
+): DrawEventContext['point'] | undefined {
+  if (!('clientX' in event) || !('clientY' in event)) {
+    return undefined
+  }
+
+  const bounds = element.getBoundingClientRect()
+
+  return {
+    x: Number(event.clientX) - bounds.left,
+    y: Number(event.clientY) - bounds.top,
   }
 }
 

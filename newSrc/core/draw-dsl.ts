@@ -5,6 +5,7 @@ export type DrawEventName =
   | 'pointermove'
   | 'pointerenter'
   | 'pointerleave'
+  | 'contextmenu'
 
 export type DrawPoint = {
   x: number
@@ -48,9 +49,10 @@ export type DrawTextStyle = {
 }
 
 export type DrawEventContext = {
-  key: string
+  key?: string
   data?: unknown
   point?: DrawPoint
+  preventDefault?(): void
 }
 
 export type DrawEventHandler = (context?: DrawEventContext) => void
@@ -106,6 +108,7 @@ export interface DrawLayerNode<TData = unknown> extends DrawLayerOptions<TData> 
   type: 'layer'
   key: string
   children: DrawNode[]
+  events: DrawEvent[]
 }
 
 export interface DrawGroupNode<TData = unknown> extends DrawGroupOptions<TData> {
@@ -161,11 +164,13 @@ export function layer(
   key: string,
   children: DrawNode[] = [],
   options: DrawLayerOptions = {},
+  ...events: DrawEvent[]
 ): DrawLayerNode {
   return {
     type: 'layer',
     key,
     children,
+    events,
     ...options,
   }
 }

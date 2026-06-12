@@ -6,14 +6,16 @@ import type {
   ButtonNode,
   CanvasMountNode,
   DomEvent,
+  DomEventMap,
   DomPrimitive,
   DomValue,
   HtmlNode,
+  ReactiveSource,
   RepeatKey,
   RepeatNode,
-  ReactiveSource,
   TextNode,
   WindowEventDescriptor,
+  WindowEventMap,
 } from '../dom'
 import type { MountedCanvas } from './canvasAdapter'
 
@@ -53,9 +55,7 @@ export async function mountHtml(
   let currentView = resolveSource(source)
   let pendingView = currentView
 
-  const bindCurrentTitle = (
-    titleSource: DomValue<DomPrimitive> | undefined,
-  ): DisposeHtml => {
+  const bindCurrentTitle = (titleSource: DomValue<DomPrimitive> | undefined): DisposeHtml => {
     if (titleSource === undefined) {
       if (appliedTitle !== undefined && document.title === appliedTitle) {
         document.title = previousTitle
@@ -314,6 +314,7 @@ function mountButton(node: ButtonNode, parent: Node, before: Node | null): Mount
   let stopLabel = bindValue(node.label, (value) => {
     element.textContent = toText(value)
   })
+  let stopSelected = bindSelected(element, node.selected)
   let disposeEvents = bindEvents(element, node.events)
   let disposeWindowEvents = bindEvents(window, node.windowEvents)
   let isDisposed = false
@@ -329,11 +330,13 @@ function mountButton(node: ButtonNode, parent: Node, before: Node | null): Mount
 
       currentNode = nextChild
       stopLabel()
+      stopSelected()
       disposeEvents()
       disposeWindowEvents()
       stopLabel = bindValue(nextChild.label, (value) => {
         element.textContent = toText(value)
       })
+      stopSelected = bindSelected(element, nextChild.selected)
       disposeEvents = bindEvents(element, nextChild.events)
       disposeWindowEvents = bindEvents(window, nextChild.windowEvents)
     },
@@ -344,6 +347,7 @@ function mountButton(node: ButtonNode, parent: Node, before: Node | null): Mount
 
       isDisposed = true
       stopLabel()
+      stopSelected()
       disposeEvents()
       disposeWindowEvents()
       element.remove()
@@ -579,6 +583,20 @@ function bindClassName(element: HTMLElement, source: DomValue<string> | undefine
   })
 }
 
+function bindSelected(
+  element: HTMLButtonElement,
+  source: DomValue<boolean> | undefined,
+): DisposeHtml {
+  if (source === undefined) {
+    element.removeAttribute('aria-selected')
+    return () => undefined
+  }
+
+  return bindValue(source, (value) => {
+    element.setAttribute('aria-selected', String(value))
+  })
+}
+
 function bindValue<T>(
   source: DomValue<T>,
   apply: (value: T) => void,
@@ -606,23 +624,58 @@ function bindEvents(
   target: EventTargetWithMaps,
   descriptors: readonly EventDescriptor[],
 ): DisposeHtml {
-  for (const descriptor of descriptors) {
+  const listeners = descriptors.map((descriptor) => {
+    const listener = (event: Event): void => {
+      descriptor.handler(normalizeEvent(descriptor, event))
+    }
+
     target.addEventListener(
       descriptor.event,
-      descriptor.handler as EventListenerOrEventListenerObject,
+      listener,
       descriptor.type === 'windowEvent' ? descriptor.options : undefined,
     )
-  }
+    return { descriptor, listener }
+  })
 
   return () => {
-    for (const descriptor of descriptors) {
+    for (const { descriptor, listener } of listeners) {
       target.removeEventListener(
         descriptor.event,
-        descriptor.handler as EventListenerOrEventListenerObject,
+        listener,
         descriptor.type === 'windowEvent' ? descriptor.options : undefined,
       )
     }
   }
+}
+
+function normalizeEvent(
+  descriptor: EventDescriptor,
+  event: Event,
+): DomEventMap[keyof DomEventMap] | WindowEventMap[keyof WindowEventMap] {
+  const preventDefault = () => event.preventDefault()
+
+  if (descriptor.type === 'event') {
+    return { preventDefault }
+  }
+
+  if (descriptor.event === 'keydown') {
+    return {
+      key: (event as KeyboardEvent).key,
+      preventDefault,
+    }
+  }
+
+  if (descriptor.event === 'wheel') {
+    const wheelEvent = event as WheelEvent
+
+    return {
+      deltaX: wheelEvent.deltaX,
+      deltaY: wheelEvent.deltaY,
+      preventDefault,
+    }
+  }
+
+  return { preventDefault }
 }
 
 function isReactiveValue<T>(value: DomValue<T>): value is Readonly<{ value: T }> {

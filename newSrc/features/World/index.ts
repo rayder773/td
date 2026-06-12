@@ -143,6 +143,29 @@ function Utils(state: WorldState, deps: { value: WorldDeps }) {
         heightTiles,
       }
     },
+    getWorldConfig(): WorldModelConfig {
+      return {
+        tileSize: deps.value.tileSize,
+        bounds: this.getWorldBounds(),
+      }
+    },
+    getTerrainAtTile(x: number, y: number): TerrainType | null {
+      const bounds = this.getWorldBounds()
+
+      if (x < 0 || y < 0 || x >= bounds.widthTiles || y >= bounds.heightTiles) {
+        return null
+      }
+
+      for (const chunk of state.chunks) {
+        const tile = chunk.tiles.find((object) => object.x === x && object.y === y)
+
+        if (tile !== undefined) {
+          return tile.terrain
+        }
+      }
+
+      return null
+    },
     // Генерирует обычные объекты тайлов для одного чанка без записи в state.
     createChunkTiles(chunkX: number, chunkY: number): ChunkTile[] {
       const currentDeps = deps.value
@@ -330,7 +353,7 @@ function Model(
   actions: ReturnType<typeof Actions>,
   view: { value: WorldView },
 ): WorldModel {
-  return Feature({
+  return Feature<WorldDeps, WorldView, string, WorldModelMethods, WorldState>({
     deps,
     state,
     view,
@@ -339,6 +362,8 @@ function Model(
       bootstrap: actions.bootstrapWorld,
       resize: actions.resizeWorld,
       getWorldSize: utils.getWorldPixelSize,
+      getWorldConfig: () => utils.getWorldConfig(),
+      getTerrainAtTile: (x, y) => utils.getTerrainAtTile(x, y),
     },
   })
 }
@@ -350,11 +375,16 @@ function createDefaultDeps(): WorldDeps {
   }
 }
 
-export type WorldModel = FeatureModel<WorldDeps, WorldView, string, WorldState> & {
+type WorldModelMethods = {
   bootstrap: () => string
   resize: (viewport: WorldViewport) => void
   getWorldSize: () => WorldPixelSize
+  getWorldConfig: () => WorldModelConfig
+  getTerrainAtTile: (x: number, y: number) => TerrainType | null
 }
+
+export type WorldModel = FeatureModel<WorldDeps, WorldView, string, WorldState> &
+  WorldModelMethods
 
 export type WorldDeps = {
   viewport: WorldViewport
@@ -371,9 +401,14 @@ export type WorldState = {
   seed: string
 }
 
-type WorldBounds = {
+export type WorldBounds = {
   widthTiles: number
   heightTiles: number
+}
+
+export type WorldModelConfig = {
+  tileSize: number
+  bounds: WorldBounds
 }
 
 export type WorldViewport = {
