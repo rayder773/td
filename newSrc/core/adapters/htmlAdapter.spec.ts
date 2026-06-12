@@ -107,9 +107,9 @@ describe('HTML adapter', () => {
     const dispose = await mountHtml(view)
 
     expect(document.title).toBe('First')
-    expect([...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent)).toEqual(
-      ['Canvas', 'Ready'],
-    )
+    expect(
+      [...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent),
+    ).toEqual(['Canvas', 'Ready'])
 
     window.dispatchEvent(new Event('resize'))
     state.value = {
@@ -121,9 +121,9 @@ describe('HTML adapter', () => {
     window.dispatchEvent(new Event('resize'))
 
     expect(document.title).toBe('Second')
-    expect([...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent)).toEqual(
-      ['Canvas'],
-    )
+    expect(
+      [...document.body.querySelectorAll(':scope > div')].map((root) => root.textContent),
+    ).toEqual(['Canvas'])
     expect(firstResize).toHaveBeenCalledOnce()
     expect(secondResize).toHaveBeenCalledOnce()
 
@@ -171,12 +171,14 @@ describe('HTML adapter', () => {
     const onWheel = vi.fn()
     const options = { passive: false }
     const dispose = await mountHtml(html(onWindow('wheel', onWheel, options), block()))
+    const listener = addEventListener.mock.calls.find(([event]) => event === 'wheel')?.[1]
 
-    expect(addEventListener).toHaveBeenCalledWith('wheel', onWheel, options)
+    expect(listener).toEqual(expect.any(Function))
+    expect(addEventListener).toHaveBeenCalledWith('wheel', listener, options)
 
     dispose()
 
-    expect(removeEventListener).toHaveBeenCalledWith('wheel', onWheel, options)
+    expect(removeEventListener).toHaveBeenCalledWith('wheel', listener, options)
   })
 
   it('owns window events attached to every DOM DSL node type', async () => {

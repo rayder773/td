@@ -18,10 +18,7 @@ describe('draw DSL', () => {
     const handler = () => undefined
     const event = on('pointerdown', handler)
     const contextMenu = (
-      on as unknown as (
-        event: 'contextmenu',
-        handler: () => void,
-      ) => ReturnType<typeof on>
+      on as unknown as (event: 'contextmenu', handler: () => void) => ReturnType<typeof on>
     )('contextmenu', handler)
 
     expect(event).toEqual({ type: 'event', event: 'pointerdown', handler })
@@ -43,6 +40,7 @@ describe('draw DSL', () => {
       type: 'layer',
       key: 'root',
       children: [child],
+      events: [],
       data,
       zIndex: 10,
       visible: false,

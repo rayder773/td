@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { htmlView } from '../../core/testing'
 import { AppShell } from '.'
 import type {
   CanvasMountNode,
@@ -10,8 +11,7 @@ import type {
   DrawRectNode,
   ReactiveSource,
 } from '../../core'
-import type { HtmlNode } from '../../core/dom'
-import type { WindowEventDescriptor } from '../../core/dom'
+import type { HtmlNode, WindowEventDescriptor } from '../../core/dom'
 
 const core = vi.hoisted(() => ({
   mountHtml: vi.fn(),
@@ -179,9 +179,16 @@ describe('AppShell', () => {
     const drawing = getDrawing(view)
     const cameraGroup = drawing.scene[0] as DrawGroupNode
     const placement = shell.buildPlacement.getView()
+    const htmlSurface = view.roots[0]?.children[1]
 
     expect(cameraGroup.children).toContain(placement.drawPlacement)
-    expect(view.roots[0]?.children).toContain(placement.htmlBuildingList)
+    expect(htmlSurface).toMatchObject({ type: 'block', className: 'html-surface' })
+
+    if (htmlSurface?.type !== 'block') {
+      throw new Error('AppShell HTML surface was not found')
+    }
+
+    expect(htmlSurface.children).toContain(placement.htmlBuildingList)
 
     shell.stop()
   })
@@ -213,14 +220,29 @@ describe('AppShell', () => {
 
     expect(log).toHaveBeenCalledWith('World tile clicked', expect.anything())
 
+    const buildableTile = worldLayer.children
+      .flatMap((chunk) => (chunk as DrawGroupNode).children)
+      .find((tile) =>
+        ['grass', 'forest', 'sand', 'path'].includes(
+          String((tile as DrawRectNode<{ terrain: string }>).data?.terrain),
+        ),
+      ) as DrawRectNode<{ x: number; y: number }> | undefined
+
+    expect(buildableTile).toBeDefined()
+
     const placement = shell.buildPlacement.getView()
-    const firstBuildingButton = findFirstButton(placement.htmlBuildingList)
-    firstBuildingButton.events[0]?.handler(new MouseEvent('click'))
+    htmlView(placement.htmlBuildingList).getByRole('button', { name: 'Стена' }).click()
     const placementClick = shell.buildPlacement
       .getView()
       .drawPlacement.events.find((event) => event.event === 'click')
+    const tileSize = shell.world.getWorldConfig().tileSize
 
-    placementClick?.handler({ point: { x: 16, y: 16 } })
+    placementClick?.handler({
+      point: {
+        x: (buildableTile?.data?.x ?? 0) * tileSize,
+        y: (buildableTile?.data?.y ?? 0) * tileSize,
+      },
+    })
 
     expect(log).toHaveBeenCalledWith('Building placed', expect.anything())
 
@@ -271,18 +293,4 @@ function dispatchWindowEvent<K extends keyof WindowEventMap>(
       descriptor.handler(event)
     }
   }
-}
-
-function findFirstButton(root: HtmlNode['roots'][number]) {
-  for (const child of root.children) {
-    if (child.type === 'button') {
-      return child
-    }
-
-    if (child.type === 'block') {
-      return findFirstButton(child)
-    }
-  }
-
-  throw new Error('BuildPlacement building button was not found')
 }

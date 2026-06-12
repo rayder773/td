@@ -394,6 +394,7 @@ describe('Canvas adapter', () => {
       key: 'button',
       data: { id: 42 },
       point: { x: 12, y: 34 },
+      preventDefault: expect.any(Function),
     })
 
     source.value = canvas(
@@ -412,6 +413,7 @@ describe('Canvas adapter', () => {
       key: 'button',
       data: { id: 43 },
       point: { x: 1, y: 2 },
+      preventDefault: expect.any(Function),
     })
 
     mounted.dispose()
@@ -423,10 +425,10 @@ describe('Canvas adapter', () => {
     type ContextMenuContext = {
       key: string
       point: { x: number; y: number }
-      nativeEvent: { preventDefault(): void }
+      preventDefault(): void
     }
     const handler = vi.fn((context?: ContextMenuContext) => {
-      context?.nativeEvent.preventDefault()
+      context?.preventDefault()
     })
     const onContextMenu = on as unknown as (
       event: 'contextmenu',
@@ -449,13 +451,13 @@ describe('Canvas adapter', () => {
 
     display?.emit('contextmenu', {
       global: { x: 12, y: 34 },
-      nativeEvent: { preventDefault },
+      preventDefault,
     })
 
     expect(handler).toHaveBeenCalledWith({
       key: 'placement-area',
       point: { x: 12, y: 34 },
-      nativeEvent: { preventDefault },
+      preventDefault: expect.any(Function),
     })
     expect(preventDefault).toHaveBeenCalledOnce()
 
