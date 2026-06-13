@@ -1,8 +1,0 @@
-export * from './biomes'
-export * from './buildings'
-export * from './entities'
-export * from './players'
-export * from './terrain'
-export * from './towers'
-export { defaultWorldConfig } from './world'
-export type { WorldConfig } from './world'

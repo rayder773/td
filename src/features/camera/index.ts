@@ -1,43 +1,165 @@
-import { EventOrchestrator } from '../../core/event-orchestrator'
-import { CameraBrowserAdapter } from './browser-adapter'
-import type { CameraEventPayloads } from './events'
-import { createCameraModel } from './model'
-import type { CameraModel, CameraWorldSize } from './model'
-import { registerCameraEventActions } from './register-event-actions'
-import { CameraState } from './state'
+import { clamp, computed, createAnimationFrameThrottle, Feature, reactive, ref } from '../../core'
+import { onWindow } from '../../core/dom'
+import type { FeatureModel } from '../../core'
+import type { WindowEventDescriptor, WindowEventMap } from '../../core/dom'
 
-export type { CameraModel, CameraWorldSize }
+export function Camera(): CameraModel {
+  const deps = ref<CameraDeps>(createDefaultDeps())
+  const state = reactive<CameraState>(createDefaultState())
 
-export type CameraFeature = {
-  events: EventOrchestrator<CameraEventPayloads>
-  model: ReturnType<typeof createCameraModel>
-  mount: () => void
-  start: () => void
-  stop: () => void
+  const utils = Utils(state, deps)
+  const actions = Actions(state, deps, utils)
+  const handlers = Handlers(deps, actions)
+  const view = computed<WindowEventDescriptor[]>(() => [
+    onWindow('wheel', handlers.onWheel, { passive: false }),
+    onWindow('resize', handlers.onResize),
+  ])
+
+  return Model(deps, state, utils, actions, view)
 }
 
-export function createCameraFeature(dependencies: {
-  getWorldSize: () => CameraWorldSize
-}): CameraFeature {
-  const events = new EventOrchestrator<CameraEventPayloads>()
-  const state = new CameraState()
-  const model = createCameraModel(state.snapshot)
-  const browserAdapter = new CameraBrowserAdapter(events)
-
-  registerCameraEventActions(events, {
-    state,
-    getWorldSize: dependencies.getWorldSize,
-  })
-
+function Utils(state: CameraState, deps: { value: CameraDeps }) {
   return {
-    events,
-    model,
-    mount: () => {},
-    start: () => {
-      browserAdapter.start()
+    getCameraBounds(): Point {
+      const world = deps.value.getWorldSize()
+
+      return {
+        x: Math.max(0, world.width - state.viewportWidth),
+        y: Math.max(0, world.height - state.viewportHeight),
+      }
     },
-    stop: () => {
-      browserAdapter.stop()
+    clampPosition(point: Point): Point {
+      const bounds = this.getCameraBounds()
+
+      return {
+        x: clamp(point.x, 0, bounds.x),
+        y: clamp(point.y, 0, bounds.y),
+      }
+    },
+    screenPointToWorldPoint(point: Point): Point {
+      return {
+        x: point.x + state.x,
+        y: point.y + state.y,
+      }
     },
   }
+}
+
+function Actions(state: CameraState, deps: { value: CameraDeps }, utils: ReturnType<typeof Utils>) {
+  function pan(deltaX: number, deltaY: number): void {
+    const position = utils.clampPosition({
+      x: state.x + deltaX,
+      y: state.y + deltaY,
+    })
+
+    state.x = position.x
+    state.y = position.y
+  }
+
+  function resize(width: number, height: number): void {
+    deps.value.onViewportResize?.({ width, height })
+
+    state.viewportWidth = width
+    state.viewportHeight = height
+    const position = utils.clampPosition(state)
+    state.x = position.x
+    state.y = position.y
+  }
+
+  const schedulePan = createAnimationFrameThrottle(pan)
+
+  return {
+    pan,
+    resize,
+    start(): void {
+      const viewport = deps.value.getViewportSize()
+
+      resize(viewport.width, viewport.height)
+    },
+    stop(): void {
+      schedulePan.cancel()
+    },
+    queuePan(deltaX: number, deltaY: number): void {
+      schedulePan(deltaX, deltaY)
+    },
+  }
+}
+
+function Handlers(deps: { value: CameraDeps }, actions: ReturnType<typeof Actions>) {
+  return {
+    onWheel(event: WindowEventMap['wheel']): void {
+      event.preventDefault()
+      actions.queuePan(event.deltaX, event.deltaY)
+    },
+    onResize(): void {
+      const viewport = deps.value.getViewportSize()
+
+      actions.resize(viewport.width, viewport.height)
+    },
+  }
+}
+
+function Model(
+  deps: { value: CameraDeps },
+  state: CameraState,
+  utils: ReturnType<typeof Utils>,
+  actions: ReturnType<typeof Actions>,
+  view: { value: WindowEventDescriptor[] },
+): CameraModel {
+  return Feature({
+    deps,
+    state,
+    view,
+    start: actions.start,
+    stop: actions.stop,
+    model: {
+      screenPointToWorldPoint: utils.screenPointToWorldPoint,
+    },
+  })
+}
+
+function createDefaultState(): CameraState {
+  return {
+    x: 0,
+    y: 0,
+    viewportWidth: 0,
+    viewportHeight: 0,
+  }
+}
+
+function createDefaultDeps(): CameraDeps {
+  return {
+    getWorldSize: () => ({ width: 0, height: 0 }),
+    getViewportSize: () => ({
+      width: typeof window === 'undefined' ? 0 : window.innerWidth,
+      height: typeof window === 'undefined' ? 0 : window.innerHeight,
+    }),
+  }
+}
+
+export type Point = {
+  x: number
+  y: number
+}
+
+export type CameraState = {
+  x: number
+  y: number
+  viewportWidth: number
+  viewportHeight: number
+}
+
+export type CameraDeps = {
+  getWorldSize: () => { width: number; height: number }
+  getViewportSize: () => { width: number; height: number }
+  onViewportResize?: (viewport: { width: number; height: number }) => void
+}
+
+export type CameraModel = FeatureModel<
+  CameraDeps,
+  readonly WindowEventDescriptor[],
+  void,
+  CameraState
+> & {
+  screenPointToWorldPoint: (point: Point) => Point
 }

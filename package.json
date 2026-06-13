@@ -5,12 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p newSrc/tsconfig.json && vite build",
+    "build": "vite build",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",
-    "test": "node --experimental-strip-types --import ./src/type-tests/register-loader.mjs src/type-tests/run.ts",
-    "test:new": "vitest run newSrc",
+    "test": "vitest",
     "preview": "vite preview"
   },
   "devDependencies": {
