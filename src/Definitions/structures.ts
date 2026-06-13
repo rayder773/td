@@ -1,23 +1,24 @@
-import type { TerrainType } from '../../World/definitions'
+import type { TerrainType } from '../features/World/definitions'
 
-export type BuildingFootprintCell = {
+export type StructureFootprintCell = {
   x: number
   y: number
 }
 
-export type BuildingDefinition = {
+export type StructureDefinition = {
   key: string
   name: string
-  buildableTerrain: TerrainType[]
-  footprint: BuildingFootprintCell[]
+  allowedTerrain: TerrainType[]
+  footprint: StructureFootprintCell[]
   color: string
+  playerBuildable: boolean
 }
 
-export const buildings: Record<string, BuildingDefinition> = {
+export const structures: Record<string, StructureDefinition> = {
   tower: {
     key: 'tower',
     name: 'Башня',
-    buildableTerrain: ['grass', 'forest', 'sand', 'path'],
+    allowedTerrain: ['grass', 'forest', 'sand', 'path'],
     footprint: [
       { x: 0, y: 0 },
       { x: 1, y: 0 },
@@ -25,18 +26,20 @@ export const buildings: Record<string, BuildingDefinition> = {
       { x: 1, y: 1 },
     ],
     color: '#4f8cff',
+    playerBuildable: true,
   },
   wall: {
     key: 'wall',
     name: 'Стена',
-    buildableTerrain: ['grass', 'forest', 'sand', 'path'],
+    allowedTerrain: ['grass', 'forest', 'sand', 'path'],
     footprint: [{ x: 0, y: 0 }],
     color: '#8f9aa8',
+    playerBuildable: true,
   },
   barracks: {
     key: 'barracks',
     name: 'Казарма',
-    buildableTerrain: ['grass', 'forest', 'sand'],
+    allowedTerrain: ['grass', 'forest', 'sand'],
     footprint: [
       { x: 0, y: 0 },
       { x: 1, y: 0 },
@@ -46,11 +49,12 @@ export const buildings: Record<string, BuildingDefinition> = {
       { x: 2, y: 1 },
     ],
     color: '#c27a39',
+    playerBuildable: true,
   },
   farm: {
     key: 'farm',
     name: 'Ферма',
-    buildableTerrain: ['grass'],
+    allowedTerrain: ['grass'],
     footprint: [
       { x: 0, y: 0 },
       { x: 1, y: 0 },
@@ -60,5 +64,6 @@ export const buildings: Record<string, BuildingDefinition> = {
       { x: 1, y: 2 },
     ],
     color: '#64a84a',
+    playerBuildable: true,
   },
 }

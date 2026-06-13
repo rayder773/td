@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { htmlView } from '../../core/testing'
+import { drawView, htmlView } from '../../core/testing'
 import { AppShell } from '.'
 import type {
   CanvasMountNode,
@@ -161,14 +161,14 @@ describe('AppShell', () => {
     await expect(shell.start()).rejects.toThrow('mount failed')
   })
 
-  it('composes the BuildPlacement canvas layer and bottom building panel', async () => {
+  it('composes the BuildMode canvas layer and bottom build panel', async () => {
     setViewportSize(100, 80)
     core.mountHtml.mockImplementationOnce(async () => vi.fn())
     const shell = AppShell() as ReturnType<typeof AppShell> & {
-      buildPlacement: {
+      buildMode: {
         getView(): {
-          drawPlacement: DrawLayerNode
-          htmlBuildingList: HtmlNode['roots'][number]
+          drawPreview: DrawLayerNode
+          htmlBuildPanel: HtmlNode['roots'][number]
         }
       }
     }
@@ -178,18 +178,18 @@ describe('AppShell', () => {
     const view = shell.getView()
     const drawing = getDrawing(view)
     const cameraGroup = drawing.scene[0] as DrawGroupNode
-    const placement = shell.buildPlacement.getView()
+    const buildMode = shell.buildMode.getView()
     const htmlSurface = view.roots[0]?.children[1]
 
-    expect(cameraGroup.children).toContain(shell.buildings.getView())
-    expect(cameraGroup.children).toContain(placement.drawPlacement)
+    expect(cameraGroup.children).toContain(shell.structures.getView())
+    expect(cameraGroup.children).toContain(buildMode.drawPreview)
     expect(htmlSurface).toMatchObject({ type: 'block', className: 'html-surface' })
 
     if (htmlSurface?.type !== 'block') {
       throw new Error('AppShell HTML surface was not found')
     }
 
-    expect(htmlSurface.children).toContain(placement.htmlBuildingList)
+    expect(htmlSurface.children).toContain(buildMode.htmlBuildPanel)
 
     shell.stop()
   })
@@ -199,15 +199,15 @@ describe('AppShell', () => {
     core.mountHtml.mockImplementationOnce(async () => vi.fn())
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const shell = AppShell() as ReturnType<typeof AppShell> & {
-      buildPlacement: {
+      buildMode: {
         getView(): {
-          drawPlacement: DrawLayerNode & {
+          drawPreview: DrawLayerNode & {
             events: Array<{
               event: string
               handler: (context: { point: { x: number; y: number } }) => void
             }>
           }
-          htmlBuildingList: HtmlNode['roots'][number]
+          htmlBuildPanel: HtmlNode['roots'][number]
         }
       }
     }
@@ -231,11 +231,18 @@ describe('AppShell', () => {
 
     expect(buildableTile).toBeDefined()
 
-    const placement = shell.buildPlacement.getView()
-    htmlView(placement.htmlBuildingList).getByRole('button', { name: 'Стена' }).click()
-    const placementClick = shell.buildPlacement
+    const buildMode = shell.buildMode.getView()
+    htmlView(buildMode.htmlBuildPanel).getByRole('button', { name: 'Стена' }).click()
+    drawView(shell.buildMode.getView().drawPreview).pointerMove({
+      x: (buildableTile?.data?.x ?? 0) * shell.world.getWorldConfig().tileSize,
+      y: (buildableTile?.data?.y ?? 0) * shell.world.getWorldConfig().tileSize,
+    })
+
+    expect(shell.buildMode.getView().drawPreview.children).toHaveLength(1)
+
+    const placementClick = shell.buildMode
       .getView()
-      .drawPlacement.events.find((event) => event.event === 'click')
+      .drawPreview.events.find((event) => event.event === 'click')
     const tileSize = shell.world.getWorldConfig().tileSize
 
     placementClick?.handler({
@@ -245,7 +252,7 @@ describe('AppShell', () => {
       },
     })
 
-    expect(shell.buildings.getState().buildings).toEqual([
+    expect(shell.structures.getState().structures).toEqual([
       expect.objectContaining({
         definitionId: 'wall',
         footprintTiles: [
@@ -256,7 +263,7 @@ describe('AppShell', () => {
         ],
       }),
     ])
-    expect(shell.buildings.isOccupied(buildableTile?.data ?? { x: -1, y: -1 })).toBe(true)
+    expect(shell.structures.isOccupied(buildableTile?.data ?? { x: -1, y: -1 })).toBe(true)
 
     shell.stop()
   })

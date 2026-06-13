@@ -1,15 +1,15 @@
 import { canvas, computed, Feature, group, mountCanvas, mountHtml, ref } from '../../core'
 import { block, className, html, title } from '../../core/dom'
-import { BuildPlacement } from '../BuildPlacement'
-import { Buildings } from '../Buildings'
+import { BuildMode } from '../BuildMode'
 import { Camera } from '../Camera'
+import { Structures } from '../Structures'
 import { World } from '../World'
 import './styles.css'
 import type { FeatureModel } from '../../core'
 import type { HtmlNode } from '../../core/dom'
-import type { BuildPlacementModel } from '../BuildPlacement'
-import type { BuildingsModel } from '../Buildings'
+import type { BuildModeModel } from '../BuildMode'
 import type { CameraModel } from '../Camera'
+import type { StructuresModel } from '../Structures'
 import type { WorldModel } from '../World'
 
 export type AppShellDeps = {
@@ -19,15 +19,15 @@ export type AppShellDeps = {
 export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> & {
   world: WorldModel
   camera: CameraModel
-  buildPlacement: BuildPlacementModel
-  buildings: BuildingsModel
+  buildMode: BuildModeModel
+  structures: StructuresModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
   const world = World()
   const camera = Camera()
-  const buildings = Buildings()
-  const buildPlacement = BuildPlacement()
+  const structures = Structures()
+  const buildMode = BuildMode()
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
     ...initialDeps,
@@ -35,8 +35,8 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
 
   const view = computed<HtmlNode>(() => {
     const cameraState = camera.getState()
-    const buildingsView = buildings.getView()
-    const buildPlacementView = buildPlacement.getView()
+    const structuresView = structures.getView()
+    const buildModeView = buildMode.getView()
 
     return html(
       title(deps.value.title),
@@ -46,7 +46,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         mountCanvas(
           () =>
             canvas(
-              group('camera', [world.getView(), buildingsView, buildPlacementView.drawPlacement], {
+              group('camera', [world.getView(), structuresView, buildModeView.drawPreview], {
                 x: -cameraState.x,
                 y: -cameraState.y,
               }),
@@ -56,7 +56,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
             height: () => cameraState.viewportHeight,
           },
         ),
-        block(className('html-surface'), buildPlacementView.htmlBuildingList),
+        block(className('html-surface'), buildModeView.htmlBuildPanel),
       ),
     )
   })
@@ -76,25 +76,25 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         getViewportSize: getBrowserViewportSize,
         onViewportResize: world.resize,
       })
-      buildPlacement.setDeps({
-        screenPointToWorldPoint: camera.screenPointToWorldPoint,
+      structures.setDeps({
         getWorldConfig: world.getWorldConfig,
         getTerrainAtTile: world.getTerrainAtTile,
-        isOccupied: buildings.isOccupied,
-        placeBuilding: buildings.placeBuilding,
       })
-      buildings.setDeps({
+      buildMode.setDeps({
+        screenPointToWorldPoint: camera.screenPointToWorldPoint,
         getWorldConfig: world.getWorldConfig,
+        getPlacement: structures.getPlacement,
+        placeStructure: structures.placeStructure,
       })
 
       world.start()
       camera.start()
-      buildings.start()
-      buildPlacement.start()
+      structures.start()
+      buildMode.start()
     },
     stop: () => {
-      buildPlacement.stop()
-      buildings.stop()
+      buildMode.stop()
+      structures.stop()
       camera.stop()
       world.stop()
     },
@@ -102,8 +102,8 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
     model: {
       world,
       camera,
-      buildPlacement,
-      buildings,
+      buildMode,
+      structures,
     },
   })
 }
