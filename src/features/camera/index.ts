@@ -66,10 +66,21 @@ function Actions(state: CameraState, deps: { value: CameraDeps }, utils: ReturnT
     state.y = position.y
   }
 
+  function centerOnRect(rect: WorldRect): void {
+    const position = utils.clampPosition({
+      x: rect.x + rect.width / 2 - state.viewportWidth / 2,
+      y: rect.y + rect.height / 2 - state.viewportHeight / 2,
+    })
+
+    state.x = position.x
+    state.y = position.y
+  }
+
   const schedulePan = createAnimationFrameThrottle(pan)
 
   return {
     pan,
+    centerOnRect,
     resize,
     start(): void {
       const viewport = deps.value.getViewportSize()
@@ -113,6 +124,7 @@ function Model(
     start: actions.start,
     stop: actions.stop,
     model: {
+      centerOnRect: actions.centerOnRect,
       screenPointToWorldPoint: utils.screenPointToWorldPoint,
     },
   })
@@ -142,6 +154,11 @@ export type Point = {
   y: number
 }
 
+export type WorldRect = Point & {
+  width: number
+  height: number
+}
+
 export type CameraState = {
   x: number
   y: number
@@ -161,5 +178,6 @@ export type CameraModel = FeatureModel<
   void,
   CameraState
 > & {
+  centerOnRect: (rect: WorldRect) => void
   screenPointToWorldPoint: (point: Point) => Point
 }

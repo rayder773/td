@@ -145,15 +145,22 @@ function Utils(state: WorldState, deps: { value: WorldDeps }) {
         return null
       }
 
-      for (const chunk of state.chunks) {
-        const tile = chunk.tiles.find((object) => object.x === x && object.y === y)
+      const currentChunkSize = deps.value.chunkSize
+      const chunkX = Math.floor(x / currentChunkSize)
+      const chunkY = Math.floor(y / currentChunkSize)
+      const chunk = state.chunks.find(
+        (candidate) => candidate.chunkX === chunkX && candidate.chunkY === chunkY,
+      )
 
-        if (tile !== undefined) {
-          return tile.terrain
-        }
+      if (chunk === undefined) {
+        return null
       }
 
-      return null
+      const localX = x - chunkX * currentChunkSize
+      const localY = y - chunkY * currentChunkSize
+      const tile = chunk.tiles[localY * currentChunkSize + localX]
+
+      return tile?.terrain ?? null
     },
     // Генерирует обычные объекты тайлов для одного чанка без записи в state.
     createChunkTiles(chunkX: number, chunkY: number): ChunkTile[] {

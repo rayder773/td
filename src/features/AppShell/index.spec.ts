@@ -68,12 +68,17 @@ describe('AppShell', () => {
 
     expect(resolveSource(resolveSource(mountedView ?? view).title ?? '')).toBe('Updated Defence')
 
+    const initialCameraPosition = {
+      x: shell.camera.getState().x,
+      y: shell.camera.getState().y,
+    }
     dispatchWindowEvent(view.windowEvents, 'wheel', createWheelEvent(30, 20))
     frame?.(0)
 
+    const worldSize = shell.world.getWorldSize()
     expect(resolveSource(canvasMount.source).scene[0]).toMatchObject({
-      x: -30,
-      y: -20,
+      x: -Math.min(initialCameraPosition.x + 30, worldSize.width - 320),
+      y: -Math.min(initialCameraPosition.y + 20, worldSize.height - 200),
     })
 
     shell.stop()
@@ -194,6 +199,36 @@ describe('AppShell', () => {
     shell.stop()
   })
 
+  it('при старте направляет камеру на Stronghold', async () => {
+    setViewportSize(100, 80)
+    core.mountHtml.mockImplementationOnce(async () => vi.fn())
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const shell = AppShell()
+    shell.world.setDeps({
+      gap: 200,
+      tileSize: 10,
+      chunkSize: 4,
+      seed: 'stronghold-focus-spec',
+    })
+
+    await shell.start()
+
+    const strongholdRect = shell.stronghold.getWorldRect()
+
+    expect(strongholdRect).not.toBeNull()
+
+    if (strongholdRect === null) {
+      throw new Error('Stronghold was not placed')
+    }
+
+    expect(shell.camera.getState()).toMatchObject({
+      x: strongholdRect.x + strongholdRect.width / 2 - 50,
+      y: strongholdRect.y + strongholdRect.height / 2 - 40,
+    })
+
+    shell.stop()
+  })
+
   it('routes tile clicks to World only while no building is selected', async () => {
     setViewportSize(100, 80)
     core.mountHtml.mockImplementationOnce(async () => vi.fn())
@@ -223,19 +258,24 @@ describe('AppShell', () => {
 
     const buildableTile = worldLayer.children
       .flatMap((chunk) => (chunk as DrawGroupNode).children)
-      .find((tile) =>
-        ['grass', 'forest', 'sand', 'path'].includes(
-          String((tile as DrawRectNode<{ terrain: string }>).data?.terrain),
-        ),
-      ) as DrawRectNode<{ x: number; y: number }> | undefined
+      .find((tile) => {
+        const data = (tile as DrawRectNode<{ x: number; y: number; terrain: string }>).data
+
+        return (
+          data !== undefined &&
+          ['grass', 'forest', 'sand', 'path'].includes(data.terrain) &&
+          !shell.structures.isOccupied(data)
+        )
+      }) as DrawRectNode<{ x: number; y: number }> | undefined
 
     expect(buildableTile).toBeDefined()
 
     const buildMode = shell.buildMode.getView()
+    const cameraState = shell.camera.getState()
     htmlView(buildMode.htmlBuildPanel).getByRole('button', { name: 'Стена' }).click()
     drawView(shell.buildMode.getView().drawPreview).pointerMove({
-      x: (buildableTile?.data?.x ?? 0) * shell.world.getWorldConfig().tileSize,
-      y: (buildableTile?.data?.y ?? 0) * shell.world.getWorldConfig().tileSize,
+      x: (buildableTile?.data?.x ?? 0) * shell.world.getWorldConfig().tileSize - cameraState.x,
+      y: (buildableTile?.data?.y ?? 0) * shell.world.getWorldConfig().tileSize - cameraState.y,
     })
 
     expect(shell.buildMode.getView().drawPreview.children).toHaveLength(1)
@@ -247,12 +287,12 @@ describe('AppShell', () => {
 
     placementClick?.handler({
       point: {
-        x: (buildableTile?.data?.x ?? 0) * tileSize,
-        y: (buildableTile?.data?.y ?? 0) * tileSize,
+        x: (buildableTile?.data?.x ?? 0) * tileSize - cameraState.x,
+        y: (buildableTile?.data?.y ?? 0) * tileSize - cameraState.y,
       },
     })
 
-    expect(shell.structures.getState().structures).toEqual([
+    expect(shell.structures.getState().structures).toContainEqual(
       expect.objectContaining({
         definitionId: 'wall',
         footprintTiles: [
@@ -262,7 +302,7 @@ describe('AppShell', () => {
           },
         ],
       }),
-    ])
+    )
     expect(shell.structures.isOccupied(buildableTile?.data ?? { x: -1, y: -1 })).toBe(true)
 
     shell.stop()

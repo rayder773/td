@@ -78,6 +78,24 @@ describe('Camera', () => {
 
     expect(cancelAnimationFrame).toHaveBeenCalledWith(42)
   })
+
+  it('центрирует viewport на прямоугольнике мира с учетом границ', () => {
+    const camera = Camera()
+
+    camera.setDeps({
+      getWorldSize: () => ({ width: 500, height: 300 }),
+      getViewportSize: () => ({ width: 100, height: 80 }),
+    })
+    camera.start()
+
+    camera.centerOnRect({ x: 200, y: 120, width: 40, height: 20 })
+
+    expect(camera.getState()).toMatchObject({ x: 170, y: 90 })
+
+    camera.centerOnRect({ x: 480, y: 290, width: 20, height: 10 })
+
+    expect(camera.getState()).toMatchObject({ x: 400, y: 220 })
+  })
 })
 
 function createWheelEvent(deltaX: number, deltaY: number): WheelEvent {

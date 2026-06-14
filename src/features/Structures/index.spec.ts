@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { structures } from '../../Definitions'
 import { drawView } from '../../core/testing'
+import { structures } from '../../Definitions'
 import { Structures } from '.'
 import type { StructuresDeps, StructuresModel } from '.'
 
@@ -165,6 +165,24 @@ describe('Structures', () => {
       expect.objectContaining({ x: 48, y: 64, fill: structures.tower?.color }),
       expect.objectContaining({ x: 80, y: 80, fill: structures.wall?.color }),
     ])
+  })
+
+  it('рисует заданный в definition бордер структуры', () => {
+    const feature = createFeature()
+
+    feature.placeStructure('stronghold', { x: 1, y: 1 })
+
+    expect(getStructureCells(feature)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          fill: structures.stronghold?.color,
+          stroke: {
+            color: structures.stronghold?.borderColor,
+            width: structures.stronghold?.borderWidth,
+          },
+        }),
+      ]),
+    )
   })
 })
 

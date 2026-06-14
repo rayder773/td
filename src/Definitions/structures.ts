@@ -11,10 +11,29 @@ export type StructureDefinition = {
   allowedTerrain: TerrainType[]
   footprint: StructureFootprintCell[]
   color: string
+  borderColor?: string
+  borderWidth?: number
+  maxHealth?: number
   playerBuildable: boolean
 }
 
 export const structures: Record<string, StructureDefinition> = {
+  stronghold: {
+    key: 'stronghold',
+    name: 'База',
+    allowedTerrain: ['river', 'bridge', 'sand', 'path', 'grass', 'forest', 'mountain', 'snow'],
+    footprint: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 1, y: 1 },
+    ],
+    color: '#dc2626',
+    borderColor: '#450a0a',
+    borderWidth: 2,
+    maxHealth: 250,
+    playerBuildable: false,
+  },
   tower: {
     key: 'tower',
     name: 'Башня',

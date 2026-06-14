@@ -2,6 +2,8 @@ import { canvas, computed, Feature, group, mountCanvas, mountHtml, ref } from '.
 import { block, className, html, title } from '../../core/dom'
 import { BuildMode } from '../BuildMode'
 import { Camera } from '../Camera'
+import { CameraDirector } from '../CameraDirector'
+import { Stronghold } from '../Stronghold'
 import { Structures } from '../Structures'
 import { World } from '../World'
 import './styles.css'
@@ -9,6 +11,8 @@ import type { FeatureModel } from '../../core'
 import type { HtmlNode } from '../../core/dom'
 import type { BuildModeModel } from '../BuildMode'
 import type { CameraModel } from '../Camera'
+import type { CameraDirectorModel } from '../CameraDirector'
+import type { StrongholdModel } from '../Stronghold'
 import type { StructuresModel } from '../Structures'
 import type { WorldModel } from '../World'
 
@@ -19,14 +23,18 @@ export type AppShellDeps = {
 export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> & {
   world: WorldModel
   camera: CameraModel
+  cameraDirector: CameraDirectorModel
   buildMode: BuildModeModel
+  stronghold: StrongholdModel
   structures: StructuresModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
   const world = World()
   const camera = Camera()
+  const cameraDirector = CameraDirector()
   const structures = Structures()
+  const stronghold = Stronghold()
   const buildMode = BuildMode()
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
@@ -36,6 +44,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
   const view = computed<HtmlNode>(() => {
     const cameraState = camera.getState()
     const structuresView = structures.getView()
+    const strongholdView = stronghold.getView()
     const buildModeView = buildMode.getView()
 
     return html(
@@ -46,10 +55,14 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         mountCanvas(
           () =>
             canvas(
-              group('camera', [world.getView(), structuresView, buildModeView.drawPreview], {
-                x: -cameraState.x,
-                y: -cameraState.y,
-              }),
+              group(
+                'camera',
+                [world.getView(), structuresView, strongholdView, buildModeView.drawPreview],
+                {
+                  x: -cameraState.x,
+                  y: -cameraState.y,
+                },
+              ),
             ),
           {
             width: () => cameraState.viewportWidth,
@@ -86,14 +99,27 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         getPlacement: structures.getPlacement,
         placeStructure: structures.placeStructure,
       })
+      stronghold.setDeps({
+        getWorldConfig: world.getWorldConfig,
+        getPlacement: structures.getPlacement,
+        placeStructure: structures.placeStructure,
+      })
+      cameraDirector.setDeps({
+        getInitialTarget: stronghold.getWorldRect,
+        centerOnRect: camera.centerOnRect,
+      })
 
       world.start()
       camera.start()
       structures.start()
+      stronghold.start()
+      cameraDirector.start()
       buildMode.start()
     },
     stop: () => {
       buildMode.stop()
+      cameraDirector.stop()
+      stronghold.stop()
       structures.stop()
       camera.stop()
       world.stop()
@@ -102,7 +128,9 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
     model: {
       world,
       camera,
+      cameraDirector,
       buildMode,
+      stronghold,
       structures,
     },
   })

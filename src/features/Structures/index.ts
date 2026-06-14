@@ -136,6 +136,14 @@ function View(state: StructuresState, deps: Ref<StructuresDeps>): ComputedRef<St
             width: tileSize,
             height: tileSize,
             fill: definition.color,
+            ...(definition.borderColor === undefined || definition.borderWidth === undefined
+              ? {}
+              : {
+                  stroke: {
+                    color: definition.borderColor,
+                    width: definition.borderWidth,
+                  },
+                }),
           }),
       )
     })
