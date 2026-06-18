@@ -3,9 +3,11 @@ import { block, className, html, title } from '../../core/dom'
 import { BuildMode } from '../BuildMode'
 import { Camera } from '../Camera'
 import { CameraDirector } from '../CameraDirector'
+import { Monsters } from '../Monsters'
 import { NavigationMap } from '../NavigationMap'
 import { Stronghold } from '../Stronghold'
 import { Structures } from '../Structures'
+import { Waves } from '../Waves'
 import { World } from '../World'
 import { GameLoop } from '../../engine/simulation'
 import './styles.css'
@@ -15,9 +17,11 @@ import type { HtmlNode } from '../../core/dom'
 import type { BuildModeModel } from '../BuildMode'
 import type { CameraModel } from '../Camera'
 import type { CameraDirectorModel } from '../CameraDirector'
+import type { MonstersModel } from '../Monsters'
 import type { NavigationMapModel } from '../NavigationMap'
 import type { StrongholdModel } from '../Stronghold'
 import type { StructuresModel } from '../Structures'
+import type { WavesModel } from '../Waves'
 import type { WorldModel } from '../World'
 
 export type AppShellDeps = {
@@ -33,6 +37,8 @@ export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> 
   structures: StructuresModel
   simulation: GameLoopModel
   navigationMap: NavigationMapModel
+  monsters: MonstersModel
+  waves: WavesModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
@@ -43,7 +49,11 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
   const stronghold = Stronghold()
   const buildMode = BuildMode()
   const navigationMap = NavigationMap()
+  const monsters = Monsters()
+  const waves = Waves()
   const simulation = GameLoop()
+  let stopMonsterTick: (() => void) | undefined
+  let stopWavesTick: (() => void) | undefined
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
     ...initialDeps,
@@ -53,6 +63,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
     const cameraState = camera.getState()
     const structuresView = structures.getView()
     const strongholdView = stronghold.getView()
+    const monstersView = monsters.getView()
     const buildModeView = buildMode.getView()
 
     return html(
@@ -65,7 +76,13 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
             canvas(
               group(
                 'camera',
-                [world.getView(), structuresView, strongholdView, buildModeView.drawPreview],
+                [
+                  world.getView(),
+                  structuresView,
+                  strongholdView,
+                  monstersView,
+                  buildModeView.drawPreview,
+                ],
                 {
                   x: -cameraState.x,
                   y: -cameraState.y,
@@ -117,6 +134,19 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         getTerrainAtTile: world.getTerrainAtTile,
         isOccupied: structures.isOccupied,
       })
+      monsters.setDeps({
+        getWorldConfig: world.getWorldConfig,
+        getTargetTile: waves.getTargetTile,
+        findPath: (request) => navigationMap.findPath(request),
+      })
+      waves.setDeps({
+        getWorldConfig: world.getWorldConfig,
+        getTerrainAtTile: world.getTerrainAtTile,
+        isOccupied: structures.isOccupied,
+        getTargetRect: stronghold.getWorldRect,
+        findPath: (request) => navigationMap.findPath(request),
+        spawnMonster: monsters.spawnMonster,
+      })
       cameraDirector.setDeps({
         getInitialTarget: stronghold.getWorldRect,
         centerOnRect: camera.centerOnRect,
@@ -129,10 +159,20 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       navigationMap.start()
       cameraDirector.start()
       buildMode.start()
+      monsters.start()
+      waves.start()
+      stopWavesTick = simulation.register((tick) => waves.tick(tick.scaledDeltaMs))
+      stopMonsterTick = simulation.register((tick) => monsters.tick(tick.scaledDeltaMs))
       simulation.start()
     },
     stop: () => {
       simulation.stop()
+      stopMonsterTick?.()
+      stopMonsterTick = undefined
+      stopWavesTick?.()
+      stopWavesTick = undefined
+      waves.stop()
+      monsters.stop()
       buildMode.stop()
       cameraDirector.stop()
       navigationMap.stop()
@@ -151,6 +191,8 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       structures,
       simulation,
       navigationMap,
+      monsters,
+      waves,
     },
   })
 }

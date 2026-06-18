@@ -114,6 +114,8 @@ describe('AppShell', () => {
     await shell.start()
 
     expect(shell.world.getWorldSize()).toEqual({ width: 140, height: 120 })
+    expect(shell.waves.getState()).toMatchObject({ spawnedCount: 1, status: 'running' })
+    expect(shell.monsters.getState().monsters).toHaveLength(1)
     expect(shell.camera.getState()).toMatchObject({
       viewportWidth: 100,
       viewportHeight: 80,
@@ -201,6 +203,7 @@ describe('AppShell', () => {
     const htmlSurface = view.roots[0]?.children[1]
 
     expect(cameraGroup.children).toContain(shell.structures.getView())
+    expect(cameraGroup.children).toContain(shell.monsters.getView())
     expect(cameraGroup.children).toContain(buildMode.drawPreview)
     expect(htmlSurface).toMatchObject({ type: 'block', className: 'html-surface' })
 

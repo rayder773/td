@@ -58,11 +58,20 @@ describe('createEasyStarPathfindingAdapter', () => {
       goal: { x: 1, y: 1 },
       acceptablePoints: [
         { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
         { x: 1, y: 1 },
       ],
     })
 
-    expect(adapter.findPath(request)).toEqual({ ok: false, reason: 'no-path' })
+    expect(adapter.findPath(request)).toEqual({
+      ok: true,
+      path: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+      ],
+    })
     expect(adapter.findPath({ ...request, allowDiagonal: true })).toEqual({
       ok: true,
       path: [
@@ -70,6 +79,26 @@ describe('createEasyStarPathfindingAdapter', () => {
         { x: 1, y: 1 },
       ],
     })
+  })
+
+  it('не срезает угол между заблокированными клетками при диагональном движении', () => {
+    const adapter = createEasyStarPathfindingAdapter()
+
+    expect(
+      adapter.findPath(
+        createRequest({
+          width: 2,
+          height: 2,
+          start: { x: 0, y: 0 },
+          goal: { x: 1, y: 1 },
+          acceptablePoints: [
+            { x: 0, y: 0 },
+            { x: 1, y: 1 },
+          ],
+          allowDiagonal: true,
+        }),
+      ),
+    ).toEqual({ ok: false, reason: 'no-path' })
   })
 
   it('учитывает дополнительные costs и выбирает более дешёвый маршрут', () => {

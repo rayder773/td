@@ -23,6 +23,7 @@ export function createEasyStarPathfindingAdapter(): PathfindingAdapter {
 
       if (request.allowDiagonal) {
         easyStar.enableDiagonals()
+        easyStar.disableCornerCutting()
       } else {
         easyStar.disableDiagonals()
       }
