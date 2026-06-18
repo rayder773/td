@@ -119,6 +119,17 @@ describe('AppShell', () => {
       viewportHeight: 80,
     })
 
+    const freeTile = findFreeTile(shell)
+    expect(
+      shell.navigationMap.findPath({
+        start: freeTile,
+        goal: freeTile,
+      }),
+    ).toEqual({
+      ok: true,
+      path: [freeTile],
+    })
+
     dispatchWindowEvent(
       resolveSource(mountedView)?.windowEvents ?? [],
       'wheel',
@@ -355,4 +366,20 @@ function dispatchWindowEvent<K extends keyof WindowEventMap>(
       descriptor.handler(event)
     }
   }
+}
+
+function findFreeTile(shell: ReturnType<typeof AppShell>): { x: number; y: number } {
+  const { bounds } = shell.world.getWorldConfig()
+
+  for (let y = 0; y < bounds.heightTiles; y += 1) {
+    for (let x = 0; x < bounds.widthTiles; x += 1) {
+      const tile = { x, y }
+
+      if (shell.world.getTerrainAtTile(x, y) !== null && !shell.structures.isOccupied(tile)) {
+        return tile
+      }
+    }
+  }
+
+  throw new Error('Expected at least one free tile')
 }

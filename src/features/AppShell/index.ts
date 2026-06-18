@@ -3,6 +3,7 @@ import { block, className, html, title } from '../../core/dom'
 import { BuildMode } from '../BuildMode'
 import { Camera } from '../Camera'
 import { CameraDirector } from '../CameraDirector'
+import { NavigationMap } from '../NavigationMap'
 import { Stronghold } from '../Stronghold'
 import { Structures } from '../Structures'
 import { World } from '../World'
@@ -14,6 +15,7 @@ import type { HtmlNode } from '../../core/dom'
 import type { BuildModeModel } from '../BuildMode'
 import type { CameraModel } from '../Camera'
 import type { CameraDirectorModel } from '../CameraDirector'
+import type { NavigationMapModel } from '../NavigationMap'
 import type { StrongholdModel } from '../Stronghold'
 import type { StructuresModel } from '../Structures'
 import type { WorldModel } from '../World'
@@ -30,6 +32,7 @@ export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> 
   stronghold: StrongholdModel
   structures: StructuresModel
   simulation: GameLoopModel
+  navigationMap: NavigationMapModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
@@ -39,6 +42,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
   const structures = Structures()
   const stronghold = Stronghold()
   const buildMode = BuildMode()
+  const navigationMap = NavigationMap()
   const simulation = GameLoop()
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
@@ -108,6 +112,11 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
         getPlacement: structures.getPlacement,
         placeStructure: structures.placeStructure,
       })
+      navigationMap.setDeps({
+        getWorldConfig: world.getWorldConfig,
+        getTerrainAtTile: world.getTerrainAtTile,
+        isOccupied: structures.isOccupied,
+      })
       cameraDirector.setDeps({
         getInitialTarget: stronghold.getWorldRect,
         centerOnRect: camera.centerOnRect,
@@ -117,6 +126,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       camera.start()
       structures.start()
       stronghold.start()
+      navigationMap.start()
       cameraDirector.start()
       buildMode.start()
       simulation.start()
@@ -125,6 +135,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       simulation.stop()
       buildMode.stop()
       cameraDirector.stop()
+      navigationMap.stop()
       stronghold.stop()
       structures.stop()
       camera.stop()
@@ -139,6 +150,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       stronghold,
       structures,
       simulation,
+      navigationMap,
     },
   })
 }
