@@ -52,6 +52,8 @@ describe('AppShell', () => {
 
     await shell.start()
 
+    expect(shell.simulation.getState()).toMatchObject({ isRunning: true })
+
     const view = resolveSource(mountedView ?? shell.getView())
     const canvasMount = view.roots[0]?.children[0] as CanvasMountNode
     const drawing = resolveSource(canvasMount.source)
@@ -83,6 +85,7 @@ describe('AppShell', () => {
 
     shell.stop()
 
+    expect(shell.simulation.getState()).toMatchObject({ isRunning: false })
     expect(dispose).toHaveBeenCalledOnce()
   })
 

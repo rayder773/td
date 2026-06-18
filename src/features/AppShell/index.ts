@@ -6,8 +6,10 @@ import { CameraDirector } from '../CameraDirector'
 import { Stronghold } from '../Stronghold'
 import { Structures } from '../Structures'
 import { World } from '../World'
+import { GameLoop } from '../../engine/simulation'
 import './styles.css'
 import type { FeatureModel } from '../../core'
+import type { GameLoopModel } from '../../engine/simulation'
 import type { HtmlNode } from '../../core/dom'
 import type { BuildModeModel } from '../BuildMode'
 import type { CameraModel } from '../Camera'
@@ -27,6 +29,7 @@ export type AppShellModel = FeatureModel<AppShellDeps, HtmlNode, Promise<void>> 
   buildMode: BuildModeModel
   stronghold: StrongholdModel
   structures: StructuresModel
+  simulation: GameLoopModel
 }
 
 export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel {
@@ -36,6 +39,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
   const structures = Structures()
   const stronghold = Stronghold()
   const buildMode = BuildMode()
+  const simulation = GameLoop()
   const deps = ref<AppShellDeps>({
     title: 'Tower Defence',
     ...initialDeps,
@@ -115,8 +119,10 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       stronghold.start()
       cameraDirector.start()
       buildMode.start()
+      simulation.start()
     },
     stop: () => {
+      simulation.stop()
       buildMode.stop()
       cameraDirector.stop()
       stronghold.stop()
@@ -132,6 +138,7 @@ export function AppShell(initialDeps: Partial<AppShellDeps> = {}): AppShellModel
       buildMode,
       stronghold,
       structures,
+      simulation,
     },
   })
 }
